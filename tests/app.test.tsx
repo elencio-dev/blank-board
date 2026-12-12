@@ -182,8 +182,8 @@ describe('menu', () => {
     store.load([{ id: 'a', type: 'rectangle', x: 0, y: 0, width: 10, height: 10, strokeColor: '#000', backgroundColor: 'transparent', strokeWidth: 2, roughness: 1, opacity: 100, seed: 1 }]);
     await vi.advanceTimersByTimeAsync(500);
     vi.useRealTimers();
-    const { loadSaved } = await import('../src/core/persist');
-    expect(loadSaved()?.elements).toHaveLength(1);
+    const { loadWorkspaceData } = await import('../src/core/persist');
+    expect(loadWorkspaceData()?.workspaces[0]?.elements).toHaveLength(1);
   });
 });
 

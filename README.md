@@ -25,6 +25,10 @@ Requer Node 20 ou mais novo.
 
 Cada ferramenta mostra a sua tecla no próprio botão (V, H, R, D, O, A, L, P, T, F, E), e as ações da seleção listam os seus atalhos. Tecle `?` para ver todos.
 
+## Workspaces e links de estudo
+
+Cada **workspace** é um quadro separado com a sua própria lista de links (por exemplo, um para os modos de operação do AES: ECB, CBC, CTR, GCM). O botão no canto superior direito troca, cria, renomeia e apaga workspaces. Em cada um há duas abas: **Quadro** (o desenho) e **Links** (endereços de estudo complementar, com título e anotação opcionais; só aceita http e https). Tudo é salvo no navegador, e quem tinha um quadro salvo antes o encontra no workspace "Meu quadro". O arquivo de "Salvar em arquivo" guarda só o quadro aberto, sem os links.
+
 ## Rotação
 
 Formas, textos e fórmulas têm uma bolinha acima da seleção: arraste para girar (com `Shift` o giro vai de 15° em 15°). O botão **Girar 90°** (`Alt+R`) gira a seleção, e vários itens giram juntos em volta do centro do grupo. Redimensionar um item girado estica ao longo dos lados dele, e as setas coladas seguem o lado que você vê.

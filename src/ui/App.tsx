@@ -1,28 +1,37 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { loadSaved, save } from '../core/persist';
+import { loadWorkspaceData, saveWorkspaceData } from '../core/persist';
 import { Gestures } from '../core/gestures';
 import { parseScene, serializeScene } from '../core/serialize';
 import { createEditorStore, type EditorStore } from '../core/store';
+import { WorkspaceStore } from '../core/workspaces';
 import { download, sceneToSvg, svgToPngBlob } from '../render/exportScene';
 import { loadMathJax, measureFormula } from '../render/formula';
 import { measureText } from '../render/text';
 import { Canvas } from './Canvas';
 import { FormulaDialog } from './FormulaDialog';
 import { Icon } from './icons';
+import { LinksPage } from './LinksPage';
 import { PropertiesPanel } from './PropertiesPanel';
 import { handleShortcut } from './shortcuts';
 import { TOOLS, Toolbar } from './Toolbar';
 import { useEditorState } from './useEditor';
+import { useWorkspaceState } from './useWorkspaces';
+import { WorkspaceBar } from './WorkspaceBar';
 
 export function createAppStore(): EditorStore {
-  const saved = loadSaved();
-  return createEditorStore({ measureText, measureFormula }, saved ? { elements: saved.elements, theme: saved.theme } : undefined);
+  const saved = loadWorkspaceData();
+  const open = saved?.workspaces.find((w) => w.id === saved.activeId);
+  return createEditorStore({ measureText, measureFormula }, saved && open ? { elements: open.elements, theme: saved.theme } : undefined);
 }
 
 export function App({ store: given }: { store?: EditorStore }) {
   const store = useMemo(() => given ?? createAppStore(), [given]);
   const gestures = useMemo(() => new Gestures(store), [store]);
+  // A store handed in (tests) starts from scratch; the real app restores what was saved.
+  const ws = useMemo(() => new WorkspaceStore(store, given ? undefined : (loadWorkspaceData() ?? undefined)), [store, given]);
   const state = useEditorState(store);
+  const { tab } = useWorkspaceState(ws);
+  const wsState = ws.getState();
   const fileInput = useRef<HTMLInputElement>(null);
   const [menu, setMenu] = useState(false);
   const [help, setHelp] = useState(false);
@@ -47,16 +56,17 @@ export function App({ store: given }: { store?: EditorStore }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === '?' && !(e.target instanceof HTMLTextAreaElement)) return setHelp((h) => !h);
+      if (ws.getState().tab !== 'board') return;
       if (handleShortcut(e, store, actions)) e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [store, actions]);
+  }, [store, ws, actions]);
 
   useEffect(() => {
-    const timer = setTimeout(() => save(state.elements, state.theme), 300);
+    const timer = setTimeout(() => saveWorkspaceData(ws.snapshot(), state.theme), 300);
     return () => clearTimeout(timer);
-  }, [state.elements, state.theme]);
+  }, [ws, wsState, state.elements, state.theme]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = state.theme;
@@ -97,7 +107,8 @@ export function App({ store: given }: { store?: EditorStore }) {
 
   return (
     <div className="app" data-theme={state.theme}>
-      <Canvas store={store} gestures={gestures} />
+      {tab === 'board' ? <Canvas store={store} gestures={gestures} /> : <LinksPage ws={ws} />}
+      <WorkspaceBar ws={ws} />
 
       <div className="menu-wrap">
         <button type="button" className="icon-btn" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
@@ -121,28 +132,28 @@ export function App({ store: given }: { store?: EditorStore }) {
         )}
       </div>
 
-      <Toolbar store={store} />
-      <PropertiesPanel store={store} />
+      {tab === 'board' && <Toolbar store={store} />}
+      {tab === 'board' && <PropertiesPanel store={store} />}
 
-      <div className="bottom-left">
+      {tab === 'board' && <div className="bottom-left">
         <button type="button" className="icon-btn" aria-label="Diminuir zoom" onClick={() => store.zoom(1 / 1.2, center)}><Icon name="minus" /></button>
         <button type="button" className="zoom" aria-label="Zoom (clique para voltar a 100%)" onClick={() => store.resetView()}>{zoomPercent}%</button>
         <button type="button" className="icon-btn" aria-label="Aumentar zoom" onClick={() => store.zoom(1.2, center)}><Icon name="plus" /></button>
         <span className="sep" />
         <button type="button" className="icon-btn" aria-label="Desfazer" title="Desfazer (Ctrl+Z)" disabled={state.history.past.length === 0} onClick={() => store.undo()}><Icon name="undo" /></button>
         <button type="button" className="icon-btn" aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)" disabled={state.history.future.length === 0} onClick={() => store.redo()}><Icon name="redo" /></button>
-      </div>
+      </div>}
 
       <button type="button" className="icon-btn help-btn" aria-label="Ajuda e atalhos" onClick={() => setHelp(true)}><Icon name="help" /></button>
 
-      {state.elements.length === 0 && !state.editing && (
+      {tab === 'board' && state.elements.length === 0 && !state.editing && (
         <div className="welcome" aria-hidden="true">
           <h1>Quadro com fórmulas</h1>
           <p>Escolha uma ferramenta acima e desenhe. Use <strong>Fórmula</strong> (F) para inserir LaTeX.</p>
         </div>
       )}
 
-      <FormulaDialog store={store} />
+      {tab === 'board' && <FormulaDialog store={store} />}
       {help && <HelpDialog onClose={() => setHelp(false)} />}
       {mathError && <div className="toast" role="alert">Não foi possível carregar o renderizador de fórmulas. As fórmulas não aparecerão.</div>}
       {message && <div className="toast" role="status">{message}</div>}
