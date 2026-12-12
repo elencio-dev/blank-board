@@ -1,0 +1,188 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createEditorStore } from '../src/core/store';
+
+// A fake MathJax: valid unless the source contains "BAD".
+vi.mock('../src/render/formula', () => {
+  const glyphs = (latex: string) => (latex.includes('BAD') ? null : { viewBox: [0, -1000, latex.length * 500, 2000] as [number, number, number, number], inner: '<g data-fake="1"/>' });
+  return {
+    loadMathJax: () => Promise.resolve(),
+    isMathReady: () => true,
+    onMathReady: () => () => {},
+    renderLatex: (latex: string) => glyphs(latex),
+    measureFormula: (latex: string, fontSize: number) => {
+      const g = glyphs(latex);
+      return g ? { width: (g.viewBox[2] / 1000) * fontSize, height: (g.viewBox[3] / 1000) * fontSize } : null;
+    },
+  };
+});
+
+import { App } from '../src/ui/App';
+
+function renderApp() {
+  const store = createEditorStore({
+    measureText: (t, f) => ({ width: t.length * f * 0.6, height: f * 1.25 }),
+    measureFormula: (latex, fontSize) => (latex.includes('BAD') ? null : { width: latex.length * fontSize * 0.5, height: fontSize * 2 }),
+  });
+  render(<App store={store} />);
+  return store;
+}
+
+beforeEach(() => localStorage.clear());
+
+describe('toolbar', () => {
+  it('shows every tool, including Fórmula, and marks the active one', async () => {
+    renderApp();
+    for (const name of ['Selecionar', 'Retângulo', 'Elipse', 'Seta', 'Lápis', 'Texto', 'Fórmula', 'Borracha']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+    expect(screen.getByRole('button', { name: 'Selecionar' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Retângulo' }));
+    expect(screen.getByRole('button', { name: 'Retângulo' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('switches tools with the keyboard', async () => {
+    const store = renderApp();
+    await userEvent.keyboard('r');
+    expect(store.getState().tool).toBe('rectangle');
+    await userEvent.keyboard('f');
+    expect(store.getState().tool).toBe('formula');
+    await userEvent.keyboard('{Escape}');
+    expect(store.getState().tool).toBe('select');
+  });
+});
+
+describe('inserting a formula', () => {
+  async function openFormulaDialog() {
+    const store = renderApp();
+    await userEvent.click(screen.getByRole('button', { name: 'Fórmula' }));
+    fireEvent.pointerDown(screen.getByTestId('canvas'), { clientX: 200, clientY: 150, button: 0 });
+    fireEvent.pointerUp(screen.getByTestId('canvas'), { clientX: 200, clientY: 150, button: 0 });
+    return store;
+  }
+
+  it('opens a dialog, previews the formula and inserts it where you clicked', async () => {
+    const store = await openFormulaDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'Nova fórmula' });
+    expect(within(dialog).getByRole('button', { name: 'Inserir' })).toBeDisabled();
+
+    await userEvent.type(within(dialog).getByLabelText('Fórmula em LaTeX'), 'x^2');
+    expect(within(dialog).getByRole('button', { name: 'Inserir' })).toBeEnabled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Inserir' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(store.getState().elements).toHaveLength(1);
+    expect(store.getState().elements[0]).toMatchObject({ type: 'formula', latex: 'x^2' });
+  });
+
+  it('snippet buttons write LaTeX for you', async () => {
+    await openFormulaDialog();
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fração' }));
+    expect(within(dialog).getByLabelText('Fórmula em LaTeX')).toHaveValue('\\frac{a}{b}');
+  });
+
+  it('explains when the formula is not valid and blocks inserting it', async () => {
+    const store = await openFormulaDialog();
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Fórmula em LaTeX'), 'BAD');
+    expect(within(dialog).getByText(/Não consegui entender esta fórmula/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Inserir' })).toBeDisabled();
+    expect(store.getState().elements).toHaveLength(0);
+  });
+
+  it('Cancelar closes without inserting', async () => {
+    const store = await openFormulaDialog();
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(store.getState().elements).toHaveLength(0);
+  });
+
+  it('double-clicking an existing formula edits it', async () => {
+    const store = await openFormulaDialog();
+    await userEvent.type(await screen.findByLabelText('Fórmula em LaTeX'), 'a+b');
+    await userEvent.click(screen.getByRole('button', { name: 'Inserir' }));
+    const formula = store.getState().elements[0]!;
+
+    fireEvent.doubleClick(screen.getByTestId('canvas'), { clientX: formula.x + 2, clientY: formula.y + 2 });
+    const dialog = await screen.findByRole('dialog', { name: 'Editar fórmula' });
+    expect(within(dialog).getByLabelText('Fórmula em LaTeX')).toHaveValue('a+b');
+    await userEvent.clear(within(dialog).getByLabelText('Fórmula em LaTeX'));
+    await userEvent.type(within(dialog).getByLabelText('Fórmula em LaTeX'), 'c+d+e');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    expect(store.getState().elements).toHaveLength(1);
+    expect(store.getState().elements[0]).toMatchObject({ latex: 'c+d+e' });
+  });
+});
+
+describe('drawing and editing from the UI', () => {
+  it('draws a rectangle with the mouse and shows the properties panel', async () => {
+    const store = renderApp();
+    await userEvent.click(screen.getByRole('button', { name: 'Retângulo' }));
+    const canvas = screen.getByTestId('canvas');
+    fireEvent.pointerDown(canvas, { clientX: 20, clientY: 30, button: 0 });
+    fireEvent.pointerMove(canvas, { clientX: 120, clientY: 90 });
+    fireEvent.pointerUp(canvas, { clientX: 120, clientY: 90 });
+    expect(store.getState().elements[0]).toMatchObject({ type: 'rectangle', width: 100, height: 60 });
+    expect(screen.getByRole('complementary', { name: 'Propriedades' })).toBeInTheDocument();
+  });
+
+  it('changes the colour of the selected shape and undoes with the keyboard', async () => {
+    const store = renderApp();
+    await userEvent.click(screen.getByRole('button', { name: 'Elipse' }));
+    const canvas = screen.getByTestId('canvas');
+    fireEvent.pointerDown(canvas, { clientX: 20, clientY: 30, button: 0 });
+    fireEvent.pointerMove(canvas, { clientX: 120, clientY: 90 });
+    fireEvent.pointerUp(canvas, { clientX: 120, clientY: 90 });
+    await userEvent.click(screen.getByRole('button', { name: 'Traço: #e03131' }));
+    expect(store.getState().elements[0]).toMatchObject({ strokeColor: '#e03131' });
+    await userEvent.keyboard('{Control>}z{/Control}');
+    expect(store.getState().elements[0]).toMatchObject({ strokeColor: '#1e1e1e' });
+    await userEvent.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
+    expect(store.getState().elements[0]).toMatchObject({ strokeColor: '#e03131' });
+  });
+
+  it('undo and redo buttons reflect what is possible', async () => {
+    renderApp();
+    expect(screen.getByRole('button', { name: 'Desfazer' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Refazer' })).toBeDisabled();
+  });
+
+  it('the welcome hint disappears once something is drawn', async () => {
+    const store = renderApp();
+    expect(screen.getByText('Quadro com fórmulas')).toBeInTheDocument();
+    store.setTool('rectangle');
+    const canvas = screen.getByTestId('canvas');
+    fireEvent.pointerDown(canvas, { clientX: 0, clientY: 0, button: 0 });
+    fireEvent.pointerMove(canvas, { clientX: 50, clientY: 50 });
+    fireEvent.pointerUp(canvas, { clientX: 50, clientY: 50 });
+    await waitFor(() => expect(screen.queryByText('Quadro com fórmulas')).not.toBeInTheDocument());
+  });
+});
+
+describe('menu', () => {
+  it('toggles dark mode', async () => {
+    const store = renderApp();
+    await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Tema escuro' }));
+    expect(store.getState().theme).toBe('dark');
+  });
+
+  it('refuses to export an empty board with a friendly message', async () => {
+    renderApp();
+    await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Exportar PNG' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('O quadro está vazio');
+  });
+
+  it('remembers the board between visits', async () => {
+    vi.useFakeTimers();
+    const store = renderApp();
+    store.load([{ id: 'a', type: 'rectangle', x: 0, y: 0, width: 10, height: 10, strokeColor: '#000', backgroundColor: 'transparent', strokeWidth: 2, roughness: 1, opacity: 100, seed: 1 }]);
+    await vi.advanceTimersByTimeAsync(500);
+    vi.useRealTimers();
+    const { loadSaved } = await import('../src/core/persist');
+    expect(loadSaved()?.elements).toHaveLength(1);
+  });
+});

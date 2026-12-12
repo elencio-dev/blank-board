@@ -1,0 +1,281 @@
+import { createElement, isLinear } from './elements';
+import {
+  applyBounds,
+  containsBounds,
+  getBounds,
+  hitHandle,
+  hitTest,
+  rectFromPoints,
+  resizeBounds,
+  unionBounds,
+} from './geometry';
+import type { EditorStore } from './store';
+import type { Bounds, HandleName, Point, SceneElement } from './types';
+
+export interface PointerInfo {
+  /** Position in scene coordinates. */
+  scene: Point;
+  /** Position in screen pixels (for panning). */
+  screen: Point;
+  shift: boolean;
+  /** 0 = main button, 1 = middle. */
+  button: number;
+  /** Space bar held: drag pans. */
+  space?: boolean;
+}
+
+type Gesture =
+  | { kind: 'draw'; id: string; start: Point; before: readonly SceneElement[] }
+  | { kind: 'move'; before: readonly SceneElement[]; last: Point; moved: boolean }
+  | { kind: 'resize'; id: string; handle: HandleName; original: SceneElement; bounds: Bounds; before: readonly SceneElement[] }
+  | { kind: 'marquee'; start: Point; additive: boolean; base: readonly string[] }
+  | { kind: 'pan'; last: Point }
+  | { kind: 'erase'; before: readonly SceneElement[]; last: Point };
+
+const HIT_PX = 6;
+const HANDLE_PX = 9;
+const MIN_DRAG = 3;
+const SNAP = Math.PI / 12;
+
+const DRAWING = new Set(['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'freedraw']);
+
+/** Turns pointer events into editor actions. Knows nothing about React or the DOM. */
+export class Gestures {
+  private gesture: Gesture | null = null;
+
+  constructor(private readonly store: EditorStore) {}
+
+  private get zoom(): number {
+    return this.store.getState().camera.zoom;
+  }
+
+  private topHit(p: Point): SceneElement | undefined {
+    const tolerance = HIT_PX / this.zoom;
+    const list = this.store.getState().elements;
+    for (let i = list.length - 1; i >= 0; i--) if (hitTest(list[i]!, p, tolerance)) return list[i];
+    return undefined;
+  }
+
+  private selectionHandle(p: Point): { el: SceneElement; handle: HandleName } | null {
+    const selected = this.store.getSelected();
+    if (selected.length !== 1) return null;
+    const el = selected[0]!;
+    const handle = hitHandle(getBounds(el), p, HANDLE_PX / this.zoom);
+    return handle ? { el, handle } : null;
+  }
+
+  down(e: PointerInfo): void {
+    const { tool, editing } = this.store.getState();
+    if (editing) return;
+    if (e.button === 1 || tool === 'hand' || e.space) {
+      this.gesture = { kind: 'pan', last: e.screen };
+      return;
+    }
+    if (tool === 'text') {
+      this.store.startEdit({ kind: 'text', id: null, x: e.scene[0], y: e.scene[1], text: '' });
+      return;
+    }
+    if (tool === 'formula') {
+      this.store.startEdit({ kind: 'formula', id: null, x: e.scene[0], y: e.scene[1], latex: '' });
+      return;
+    }
+    if (tool === 'eraser') {
+      const before = this.store.getState().elements;
+      this.gesture = { kind: 'erase', before, last: e.scene };
+      this.eraseAt(e.scene);
+      return;
+    }
+    if (DRAWING.has(tool)) return this.startDrawing(e);
+    this.startSelect(e);
+  }
+
+  private startDrawing(e: PointerInfo): void {
+    const { tool, style, elements } = this.store.getState();
+    const el = createElement(tool as SceneElement['type'], e.scene[0], e.scene[1], style);
+    this.store.setElements([...elements, el]);
+    this.store.select([]);
+    this.gesture = { kind: 'draw', id: el.id, start: e.scene, before: elements };
+  }
+
+  private startSelect(e: PointerInfo): void {
+    const state = this.store.getState();
+    const onHandle = this.selectionHandle(e.scene);
+    if (onHandle) {
+      this.gesture = {
+        kind: 'resize',
+        id: onHandle.el.id,
+        handle: onHandle.handle,
+        original: onHandle.el,
+        bounds: getBounds(onHandle.el),
+        before: state.elements,
+      };
+      return;
+    }
+    const hit = this.topHit(e.scene);
+    if (hit) {
+      const selected = state.selectedIds.includes(hit.id);
+      if (e.shift) {
+        this.store.select(selected ? state.selectedIds.filter((id) => id !== hit.id) : [...state.selectedIds, hit.id]);
+        if (selected) return;
+      } else if (!selected) {
+        this.store.select([hit.id]);
+      }
+      this.gesture = { kind: 'move', before: state.elements, last: e.scene, moved: false };
+      return;
+    }
+    if (!e.shift) this.store.select([]);
+    this.gesture = { kind: 'marquee', start: e.scene, additive: e.shift, base: e.shift ? state.selectedIds : [] };
+  }
+
+  move(e: PointerInfo): void {
+    const g = this.gesture;
+    if (!g) return;
+    switch (g.kind) {
+      case 'pan':
+        this.store.panBy([e.screen[0] - g.last[0], e.screen[1] - g.last[1]]);
+        g.last = e.screen;
+        return;
+      case 'draw':
+        return this.updateDrawing(g, e);
+      case 'move':
+        return this.moveSelection(g, e.scene);
+      case 'resize':
+        return this.resizeSelection(g, e);
+      case 'marquee':
+        return this.updateMarquee(g, e.scene);
+      case 'erase':
+        this.eraseAlong(g.last, e.scene);
+        g.last = e.scene;
+    }
+  }
+
+  private updateDrawing(g: Extract<Gesture, { kind: 'draw' }>, e: PointerInfo): void {
+    const state = this.store.getState();
+    const current = state.elements.find((el) => el.id === g.id);
+    if (!current) return;
+    let p = e.scene;
+    let next: SceneElement;
+    if (current.type === 'freedraw') {
+      const point: Point = [p[0] - current.x, p[1] - current.y];
+      const last = current.points[current.points.length - 1]!;
+      if (Math.hypot(point[0] - last[0], point[1] - last[1]) < 1 / this.zoom) return;
+      next = { ...current, points: [...current.points, point] };
+    } else if (isLinear(current)) {
+      if (e.shift) p = snapAngle(g.start, p);
+      next = { ...current, points: [[0, 0], [p[0] - g.start[0], p[1] - g.start[1]]], width: Math.abs(p[0] - g.start[0]), height: Math.abs(p[1] - g.start[1]) };
+    } else {
+      let box = rectFromPoints(g.start, p);
+      if (e.shift) {
+        const side = Math.max(box.width, box.height);
+        box = { x: p[0] < g.start[0] ? g.start[0] - side : g.start[0], y: p[1] < g.start[1] ? g.start[1] - side : g.start[1], width: side, height: side };
+      }
+      next = { ...current, ...box };
+    }
+    this.store.setElements(state.elements.map((el) => (el.id === g.id ? next : el)));
+  }
+
+  private moveSelection(g: Extract<Gesture, { kind: 'move' }>, p: Point): void {
+    const dx = p[0] - g.last[0];
+    const dy = p[1] - g.last[1];
+    if (dx === 0 && dy === 0) return;
+    const ids = new Set(this.store.getState().selectedIds);
+    this.store.setElements(this.store.getState().elements.map((el) => (ids.has(el.id) ? { ...el, x: el.x + dx, y: el.y + dy } : el)));
+    g.last = p;
+    g.moved = true;
+  }
+
+  private resizeSelection(g: Extract<Gesture, { kind: 'resize' }>, e: PointerInfo): void {
+    const keepRatio = e.shift || g.original.type === 'text' || g.original.type === 'formula';
+    const target = resizeBounds(g.bounds, g.handle, e.scene, keepRatio);
+    const resized = applyBounds(g.original, target);
+    this.store.setElements(this.store.getState().elements.map((el) => (el.id === g.id ? resized : el)));
+  }
+
+  private updateMarquee(g: Extract<Gesture, { kind: 'marquee' }>, p: Point): void {
+    const box = rectFromPoints(g.start, p);
+    this.store.setMarquee(box);
+    const inside = this.store
+      .getState()
+      .elements.filter((el) => containsBounds(box, getBounds(el)))
+      .map((el) => el.id);
+    this.store.select(g.additive ? [...new Set([...g.base, ...inside])] : inside);
+  }
+
+  private eraseAt(p: Point): void {
+    const tolerance = HIT_PX / this.zoom;
+    const { elements, selectedIds } = this.store.getState();
+    const kept = elements.filter((el) => !hitTest(el, p, tolerance));
+    if (kept.length !== elements.length) {
+      this.store.setElements(kept);
+      this.store.select(selectedIds.filter((id) => kept.some((el) => el.id === id)));
+    }
+  }
+
+  /** Samples along the stroke so a fast swipe does not skip over thin shapes. */
+  private eraseAlong(from: Point, to: Point): void {
+    const step = Math.max(1, HIT_PX / this.zoom);
+    const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / step));
+    for (let i = 1; i <= steps; i++) {
+      this.eraseAt([from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps]);
+    }
+  }
+
+  up(_e: PointerInfo): void {
+    const g = this.gesture;
+    this.gesture = null;
+    if (!g) return;
+    switch (g.kind) {
+      case 'draw':
+        return this.finishDrawing(g);
+      case 'move':
+        if (g.moved) this.store.commit(g.before);
+        return;
+      case 'resize':
+      case 'erase':
+        this.store.commit(g.before);
+        return;
+      case 'marquee':
+        this.store.setMarquee(null);
+    }
+  }
+
+  private finishDrawing(g: Extract<Gesture, { kind: 'draw' }>): void {
+    const state = this.store.getState();
+    const el = state.elements.find((x) => x.id === g.id);
+    const big = el ? this.bigEnough(el) : false;
+    if (!el || !big) {
+      this.store.setElements(g.before);
+      return;
+    }
+    this.store.commit(g.before);
+    this.store.setTool('select');
+    this.store.select([el.id]);
+  }
+
+  private bigEnough(el: SceneElement): boolean {
+    const b = getBounds(el);
+    const px = MIN_DRAG / this.zoom;
+    if (el.type === 'freedraw') return el.points.length > 1;
+    return Math.hypot(b.width, b.height) >= px && (isLinear(el) || (b.width >= 1 && b.height >= 1));
+  }
+
+  doubleClick(e: PointerInfo): void {
+    const hit = this.topHit(e.scene);
+    if (!hit) return;
+    if (hit.type === 'text') this.store.startEdit({ kind: 'text', id: hit.id, x: hit.x, y: hit.y, text: hit.text });
+    else if (hit.type === 'formula') this.store.startEdit({ kind: 'formula', id: hit.id, x: hit.x, y: hit.y, latex: hit.latex });
+  }
+
+  selectionBounds(): Bounds | null {
+    const selected = this.store.getSelected();
+    return selected.length === 0 ? null : unionBounds(selected.map(getBounds));
+  }
+}
+
+function snapAngle(origin: Point, p: Point): Point {
+  const dx = p[0] - origin[0];
+  const dy = p[1] - origin[1];
+  const length = Math.hypot(dx, dy);
+  const angle = Math.round(Math.atan2(dy, dx) / SNAP) * SNAP;
+  return [origin[0] + Math.cos(angle) * length, origin[1] + Math.sin(angle) * length];
+}

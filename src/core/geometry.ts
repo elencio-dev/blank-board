@@ -1,0 +1,174 @@
+import { isLinear } from './elements';
+import type { Bounds, HandleName, Point, SceneElement } from './types';
+
+export const MIN_SIZE = 4;
+
+export function getBounds(el: SceneElement): Bounds {
+  if (isLinear(el)) {
+    const xs = el.points.map((p) => p[0]);
+    const ys = el.points.map((p) => p[1]);
+    const minX = Math.min(...xs);
+    const minY = Math.min(...ys);
+    return { x: el.x + minX, y: el.y + minY, width: Math.max(...xs) - minX, height: Math.max(...ys) - minY };
+  }
+  return { x: el.x, y: el.y, width: el.width, height: el.height };
+}
+
+export function unionBounds(list: Bounds[]): Bounds {
+  const minX = Math.min(...list.map((b) => b.x));
+  const minY = Math.min(...list.map((b) => b.y));
+  const maxX = Math.max(...list.map((b) => b.x + b.width));
+  const maxY = Math.max(...list.map((b) => b.y + b.height));
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
+export function containsBounds(outer: Bounds, inner: Bounds): boolean {
+  return (
+    inner.x >= outer.x &&
+    inner.y >= outer.y &&
+    inner.x + inner.width <= outer.x + outer.width &&
+    inner.y + inner.height <= outer.y + outer.height
+  );
+}
+
+export function rectFromPoints(a: Point, b: Point): Bounds {
+  return { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), width: Math.abs(a[0] - b[0]), height: Math.abs(a[1] - b[1]) };
+}
+
+export function distanceToSegment(p: Point, a: Point, b: Point): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const lengthSq = dx * dx + dy * dy;
+  if (lengthSq === 0) return Math.hypot(p[0] - a[0], p[1] - a[1]);
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / lengthSq));
+  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+}
+
+function insidePolygon(p: Point, polygon: Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [xi, yi] = polygon[i]!;
+    const [xj, yj] = polygon[j]!;
+    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+function nearPolyline(p: Point, points: Point[], distance: number, closed: boolean): boolean {
+  const count = closed ? points.length : points.length - 1;
+  if (points.length === 1) return Math.hypot(p[0] - points[0]![0], p[1] - points[0]![1]) <= distance;
+  for (let i = 0; i < count; i++) {
+    if (distanceToSegment(p, points[i]!, points[(i + 1) % points.length]!) <= distance) return true;
+  }
+  return false;
+}
+
+export function diamondVertices(b: Bounds): Point[] {
+  return [
+    [b.x + b.width / 2, b.y],
+    [b.x + b.width, b.y + b.height / 2],
+    [b.x + b.width / 2, b.y + b.height],
+    [b.x, b.y + b.height / 2],
+  ];
+}
+
+/** Is the scene point `p` on the element? `tolerance` is in scene units. */
+export function hitTest(el: SceneElement, p: Point, tolerance: number): boolean {
+  const filled = el.backgroundColor !== 'transparent';
+  const pad = tolerance + el.strokeWidth / 2;
+  switch (el.type) {
+    case 'rectangle': {
+      const { x, y, width: w, height: h } = el;
+      const outer = p[0] >= x - pad && p[0] <= x + w + pad && p[1] >= y - pad && p[1] <= y + h + pad;
+      if (filled) return outer;
+      const inner = p[0] > x + pad && p[0] < x + w - pad && p[1] > y + pad && p[1] < y + h - pad;
+      return outer && !inner;
+    }
+    case 'ellipse': {
+      const rx = el.width / 2;
+      const ry = el.height / 2;
+      if (rx === 0 || ry === 0) return false;
+      const d = Math.hypot((p[0] - (el.x + rx)) / rx, (p[1] - (el.y + ry)) / ry);
+      const scale = Math.min(rx, ry);
+      return filled ? d <= 1 + pad / scale : Math.abs(d - 1) * scale <= pad;
+    }
+    case 'diamond': {
+      const vertices = diamondVertices(el);
+      if (filled && insidePolygon(p, vertices)) return true;
+      return nearPolyline(p, vertices, pad, true);
+    }
+    case 'line':
+    case 'arrow':
+    case 'freedraw':
+      return nearPolyline([p[0] - el.x, p[1] - el.y], el.points as Point[], pad, false);
+    case 'text':
+    case 'formula':
+      return p[0] >= el.x - tolerance && p[0] <= el.x + el.width + tolerance && p[1] >= el.y - tolerance && p[1] <= el.y + el.height + tolerance;
+  }
+}
+
+export const HANDLES: HandleName[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+
+export function handlePosition(b: Bounds, handle: HandleName): Point {
+  const x = handle.includes('w') ? b.x : handle.includes('e') ? b.x + b.width : b.x + b.width / 2;
+  const y = handle.includes('n') ? b.y : handle.includes('s') ? b.y + b.height : b.y + b.height / 2;
+  return [x, y];
+}
+
+export function hitHandle(b: Bounds, p: Point, radius: number): HandleName | null {
+  for (const handle of HANDLES) {
+    const [hx, hy] = handlePosition(b, handle);
+    if (Math.hypot(p[0] - hx, p[1] - hy) <= radius) return handle;
+  }
+  return null;
+}
+
+/** New bounds after dragging `handle` to `p`. Flips when dragged past the opposite side. */
+export function resizeBounds(b: Bounds, handle: HandleName, p: Point, keepRatio: boolean): Bounds {
+  let left = b.x;
+  let top = b.y;
+  let right = b.x + b.width;
+  let bottom = b.y + b.height;
+  if (handle.includes('w')) left = p[0];
+  if (handle.includes('e')) right = p[0];
+  if (handle.includes('n')) top = p[1];
+  if (handle.includes('s')) bottom = p[1];
+
+  let width = Math.max(MIN_SIZE, Math.abs(right - left));
+  let height = Math.max(MIN_SIZE, Math.abs(bottom - top));
+  let x = Math.min(left, right);
+  let y = Math.min(top, bottom);
+
+  if (keepRatio && b.width > 0 && b.height > 0) {
+    const corner = handle.length === 2;
+    const scale = corner
+      ? Math.max(width / b.width, height / b.height)
+      : handle === 'e' || handle === 'w'
+        ? width / b.width
+        : height / b.height;
+    width = Math.max(MIN_SIZE, b.width * scale);
+    height = Math.max(MIN_SIZE, b.height * scale);
+    // Anchor the side that is not being dragged.
+    x = handle.includes('w') ? b.x + b.width - width : handle.includes('e') ? b.x : b.x + (b.width - width) / 2;
+    y = handle.includes('n') ? b.y + b.height - height : handle.includes('s') ? b.y : b.y + (b.height - height) / 2;
+  }
+  return { x, y, width, height };
+}
+
+/** Fits the element into `target`, scaling points and font size along with it. */
+export function applyBounds(el: SceneElement, target: Bounds): SceneElement {
+  const old = getBounds(el);
+  if (isLinear(el)) {
+    const sx = old.width === 0 ? 1 : target.width / old.width;
+    const sy = old.height === 0 ? 1 : target.height / old.height;
+    const points = el.points.map(
+      (pt): Point => [target.x - el.x + (pt[0] + el.x - old.x) * sx, target.y - el.y + (pt[1] + el.y - old.y) * sy],
+    );
+    return { ...el, points, width: target.width, height: target.height };
+  }
+  if (el.type === 'text' || el.type === 'formula') {
+    const ratio = old.height === 0 ? 1 : target.height / old.height;
+    return { ...el, x: target.x, y: target.y, width: target.width, height: target.height, fontSize: el.fontSize * ratio };
+  }
+  return { ...el, x: target.x, y: target.y, width: target.width, height: target.height };
+}

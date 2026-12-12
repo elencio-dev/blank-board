@@ -1,0 +1,98 @@
+import type { EditorStore } from '../core/store';
+import type { Roughness } from '../core/types';
+import { Icon } from './icons';
+import { useEditorState } from './useEditor';
+
+const STROKES = ['#1e1e1e', '#e03131', '#2f9e44', '#1971c2', '#f08c00'];
+const FILLS = ['transparent', '#ffc9c9', '#b2f2bb', '#a5d8ff', '#ffec99'];
+const WIDTHS = [
+  { value: 1, label: 'Fino' },
+  { value: 2, label: 'Médio' },
+  { value: 4, label: 'Grosso' },
+];
+const STYLES: Array<{ value: Roughness; label: string }> = [
+  { value: 0, label: 'Reto' },
+  { value: 1, label: 'À mão' },
+  { value: 2, label: 'Rabisco' },
+];
+const FONTS = [
+  { value: 20, label: 'P' },
+  { value: 28, label: 'M' },
+  { value: 36, label: 'G' },
+  { value: 48, label: 'GG' },
+];
+
+function Swatches({ label, colors, value, onPick }: { label: string; colors: string[]; value: string; onPick: (c: string) => void }) {
+  return (
+    <fieldset>
+      <legend>{label}</legend>
+      <div className="row">
+        {colors.map((c) => (
+          <button
+            key={c}
+            type="button"
+            className={value === c ? 'swatch active' : 'swatch'}
+            style={{ background: c === 'transparent' ? 'repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 50% / 10px 10px' : c }}
+            aria-label={`${label}: ${c === 'transparent' ? 'transparente' : c}`}
+            aria-pressed={value === c}
+            onClick={() => onPick(c)}
+          />
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function Choice<T extends string | number>({ label, options, value, onPick }: { label: string; options: Array<{ value: T; label: string }>; value: T; onPick: (v: T) => void }) {
+  return (
+    <fieldset>
+      <legend>{label}</legend>
+      <div className="row">
+        {options.map((o) => (
+          <button key={o.value} type="button" className={value === o.value ? 'choice active' : 'choice'} aria-pressed={value === o.value} onClick={() => onPick(o.value)}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function PropertiesPanel({ store }: { store: EditorStore }) {
+  const state = useEditorState(store);
+  const selected = store.getSelected();
+  const drawing = state.tool !== 'select' && state.tool !== 'hand' && state.tool !== 'eraser';
+  if (selected.length === 0 && !drawing) return null;
+
+  // With a selection the panel shows the first element's values; otherwise the defaults for new ones.
+  const shown = selected[0] ?? state.style;
+  const hasFont = selected.length === 0 ? state.tool === 'text' || state.tool === 'formula' : selected.some((e) => e.type === 'text' || e.type === 'formula');
+  const fontSize = selected.length === 0 ? state.style.fontSize : ((selected.find((e) => 'fontSize' in e) as { fontSize: number } | undefined)?.fontSize ?? state.style.fontSize);
+  const noFill = selected.length > 0 && selected.every((e) => ['line', 'arrow', 'freedraw', 'text', 'formula'].includes(e.type));
+  const noFillTool = selected.length === 0 && ['line', 'arrow', 'freedraw', 'text', 'formula'].includes(state.tool);
+
+  return (
+    <aside className="panel" aria-label="Propriedades">
+      <Swatches label="Traço" colors={STROKES} value={shown.strokeColor} onPick={(c) => store.setStyle({ strokeColor: c })} />
+      {!noFill && !noFillTool && <Swatches label="Fundo" colors={FILLS} value={shown.backgroundColor} onPick={(c) => store.setStyle({ backgroundColor: c })} />}
+      {!hasFont && <Choice label="Espessura" options={WIDTHS} value={shown.strokeWidth} onPick={(v) => store.setStyle({ strokeWidth: v })} />}
+      {!hasFont && state.tool !== 'freedraw' && <Choice label="Estilo" options={STYLES} value={shown.roughness} onPick={(v) => store.setStyle({ roughness: v })} />}
+      {hasFont && <Choice label="Tamanho" options={FONTS} value={FONTS.reduce((a, b) => (Math.abs(b.value - fontSize) < Math.abs(a.value - fontSize) ? b : a)).value} onPick={(v) => store.setStyle({ fontSize: v })} />}
+      <fieldset>
+        <legend>Opacidade</legend>
+        <input type="range" min={10} max={100} step={10} value={shown.opacity} aria-label="Opacidade" onChange={(e) => store.setStyle({ opacity: Number(e.target.value) })} />
+      </fieldset>
+      {selected.length > 0 && (
+        <fieldset>
+          <legend>Ações</legend>
+          <div className="row">
+            <button type="button" className="icon-btn" title="Trazer para frente (])" aria-label="Trazer para frente" onClick={() => store.reorder('front')}><Icon name="front" /></button>
+            <button type="button" className="icon-btn" title="Enviar para trás ([)" aria-label="Enviar para trás" onClick={() => store.reorder('back')}><Icon name="back" /></button>
+            <button type="button" className="icon-btn" title="Duplicar (Ctrl+D)" aria-label="Duplicar" onClick={() => store.duplicateSelected()}><Icon name="copy" /></button>
+            <button type="button" className="icon-btn" title="Apagar (Delete)" aria-label="Apagar" onClick={() => store.deleteSelected()}><Icon name="trash" /></button>
+          </div>
+        </fieldset>
+      )}
+    </aside>
+  );
+}

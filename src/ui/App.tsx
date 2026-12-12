@@ -1,0 +1,175 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { loadSaved, save } from '../core/persist';
+import { Gestures } from '../core/gestures';
+import { parseScene, serializeScene } from '../core/serialize';
+import { createEditorStore, type EditorStore } from '../core/store';
+import { download, sceneToSvg, svgToPngBlob } from '../render/exportScene';
+import { loadMathJax, measureFormula } from '../render/formula';
+import { measureText } from '../render/text';
+import { Canvas } from './Canvas';
+import { FormulaDialog } from './FormulaDialog';
+import { Icon } from './icons';
+import { PropertiesPanel } from './PropertiesPanel';
+import { handleShortcut } from './shortcuts';
+import { TOOLS, Toolbar } from './Toolbar';
+import { useEditorState } from './useEditor';
+
+export function createAppStore(): EditorStore {
+  const saved = loadSaved();
+  return createEditorStore({ measureText, measureFormula }, saved ? { elements: saved.elements, theme: saved.theme } : undefined);
+}
+
+export function App({ store: given }: { store?: EditorStore }) {
+  const store = useMemo(() => given ?? createAppStore(), [given]);
+  const gestures = useMemo(() => new Gestures(store), [store]);
+  const state = useEditorState(store);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [menu, setMenu] = useState(false);
+  const [help, setHelp] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [mathError, setMathError] = useState(false);
+
+  useEffect(() => {
+    loadMathJax().catch(() => setMathError(true));
+  }, []);
+
+  const actions = useMemo(
+    () => ({
+      save: () => {
+        const { elements } = store.getState();
+        download('quadro.json', new Blob([serializeScene(elements)], { type: 'application/json' }));
+      },
+      open: () => fileInput.current?.click(),
+    }),
+    [store],
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === '?' && !(e.target instanceof HTMLTextAreaElement)) return setHelp((h) => !h);
+      if (handleShortcut(e, store, actions)) e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [store, actions]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => save(state.elements, state.theme), 300);
+    return () => clearTimeout(timer);
+  }, [state.elements, state.theme]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = state.theme;
+  }, [state.theme]);
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(null), 4000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  const exportAs = async (kind: 'svg' | 'png') => {
+    setMenu(false);
+    const { elements } = store.getState();
+    if (elements.length === 0) return setMessage('O quadro está vazio. Desenhe algo antes de exportar.');
+    const selected = store.getSelected();
+    const exported = sceneToSvg(selected.length ? selected : elements);
+    try {
+      if (kind === 'svg') download('quadro.svg', new Blob([exported.svg], { type: 'image/svg+xml' }));
+      else download('quadro.png', await svgToPngBlob(exported));
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Não foi possível exportar.');
+    }
+  };
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      store.load(parseScene(await file.text()));
+      setMessage(`“${file.name}” aberto.`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Não foi possível abrir o arquivo.');
+    }
+  };
+
+  const zoomPercent = Math.round(state.camera.zoom * 100);
+  const center: [number, number] = [window.innerWidth / 2, window.innerHeight / 2];
+
+  return (
+    <div className="app" data-theme={state.theme}>
+      <Canvas store={store} gestures={gestures} />
+
+      <div className="menu-wrap">
+        <button type="button" className="icon-btn" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+          <Icon name="menu" />
+        </button>
+        {menu && (
+          <div className="menu" role="menu">
+            <button type="button" role="menuitem" onClick={() => { setMenu(false); actions.open(); }}>Abrir… <kbd>Ctrl+O</kbd></button>
+            <button type="button" role="menuitem" onClick={() => { setMenu(false); actions.save(); }}>Salvar em arquivo <kbd>Ctrl+S</kbd></button>
+            <button type="button" role="menuitem" onClick={() => exportAs('png')}>Exportar PNG</button>
+            <button type="button" role="menuitem" onClick={() => exportAs('svg')}>Exportar SVG</button>
+            <hr />
+            <button type="button" role="menuitem" onClick={() => { setMenu(false); store.toggleGrid(); }}>{state.grid ? 'Ocultar grade' : 'Mostrar grade'}</button>
+            <button type="button" role="menuitem" onClick={() => { setMenu(false); store.setTheme(state.theme === 'dark' ? 'light' : 'dark'); }}>
+              {state.theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
+            </button>
+            <button type="button" role="menuitem" onClick={() => { setMenu(false); setHelp(true); }}>Atalhos <kbd>?</kbd></button>
+            <hr />
+            <button type="button" role="menuitem" className="danger" onClick={() => { setMenu(false); store.clear(); }}>Limpar o quadro</button>
+          </div>
+        )}
+      </div>
+
+      <Toolbar store={store} />
+      <PropertiesPanel store={store} />
+
+      <div className="bottom-left">
+        <button type="button" className="icon-btn" aria-label="Diminuir zoom" onClick={() => store.zoom(1 / 1.2, center)}><Icon name="minus" /></button>
+        <button type="button" className="zoom" aria-label="Zoom (clique para voltar a 100%)" onClick={() => store.resetView()}>{zoomPercent}%</button>
+        <button type="button" className="icon-btn" aria-label="Aumentar zoom" onClick={() => store.zoom(1.2, center)}><Icon name="plus" /></button>
+        <span className="sep" />
+        <button type="button" className="icon-btn" aria-label="Desfazer" title="Desfazer (Ctrl+Z)" disabled={state.history.past.length === 0} onClick={() => store.undo()}><Icon name="undo" /></button>
+        <button type="button" className="icon-btn" aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)" disabled={state.history.future.length === 0} onClick={() => store.redo()}><Icon name="redo" /></button>
+      </div>
+
+      <button type="button" className="icon-btn help-btn" aria-label="Ajuda e atalhos" onClick={() => setHelp(true)}><Icon name="help" /></button>
+
+      {state.elements.length === 0 && !state.editing && (
+        <div className="welcome" aria-hidden="true">
+          <h1>Quadro com fórmulas</h1>
+          <p>Escolha uma ferramenta acima e desenhe. Use <strong>Fórmula</strong> (F) para inserir LaTeX.</p>
+        </div>
+      )}
+
+      <FormulaDialog store={store} />
+      {help && <HelpDialog onClose={() => setHelp(false)} />}
+      {mathError && <div className="toast" role="alert">Não foi possível carregar o renderizador de fórmulas. As fórmulas não aparecerão.</div>}
+      {message && <div className="toast" role="status">{message}</div>}
+      <input ref={fileInput} type="file" accept=".json,application/json" hidden aria-label="Abrir arquivo" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
+    </div>
+  );
+}
+
+function HelpDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label="Atalhos">
+        <h2>Atalhos</h2>
+        <ul className="shortcuts">
+          {TOOLS.map((t) => (
+            <li key={t.tool}><kbd>{t.key}</kbd> {t.label}</li>
+          ))}
+          <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Shift</kbd>+<kbd>Z</kbd> Desfazer / refazer</li>
+          <li><kbd>Ctrl</kbd>+<kbd>C</kbd> <kbd>V</kbd> <kbd>D</kbd> Copiar, colar, duplicar</li>
+          <li><kbd>Delete</kbd> Apagar · <kbd>Setas</kbd> Mover</li>
+          <li><kbd>Shift</kbd> Proporção fixa / ângulos de 15°</li>
+          <li><kbd>Espaço</kbd> + arrastar, ou roda do mouse: mover o quadro</li>
+          <li><kbd>Ctrl</kbd> + roda do mouse: zoom</li>
+          <li>Duplo clique em texto ou fórmula: editar</li>
+        </ul>
+        <div className="actions"><button type="button" className="primary" onClick={onClose}>Fechar</button></div>
+      </div>
+    </div>
+  );
+}

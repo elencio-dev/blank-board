@@ -1,0 +1,30 @@
+export const FONT_FAMILY = "'Segoe Print', 'Bradley Hand', 'Comic Sans MS', 'Chalkboard SE', cursive";
+export const LINE_HEIGHT = 1.25;
+
+let context: CanvasRenderingContext2D | null | undefined;
+
+function ctx(): CanvasRenderingContext2D | null {
+  if (context === undefined) {
+    try {
+      context = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+    } catch {
+      context = null;
+    }
+  }
+  return context;
+}
+
+/** Width and height of (possibly multi-line) text, measured with the real font when possible. */
+export function measureText(text: string, fontSize: number): { width: number; height: number } {
+  const lines = text.split('\n');
+  const c = ctx();
+  let widest: number;
+  if (c) {
+    c.font = `${fontSize}px ${FONT_FAMILY}`;
+    widest = Math.max(...lines.map((l) => c.measureText(l).width));
+  } else {
+    widest = Math.max(...lines.map((l) => l.length)) * fontSize * 0.6;
+  }
+  if (!Number.isFinite(widest) || widest === 0) widest = Math.max(...lines.map((l) => l.length)) * fontSize * 0.6;
+  return { width: Math.ceil(widest) + 2, height: Math.ceil(lines.length * fontSize * LINE_HEIGHT) };
+}

@@ -1,0 +1,314 @@
+import { INITIAL_CAMERA, panBy, zoomAt } from './camera';
+import { DEFAULT_STYLE, createElement, hasFont, newId, randomSeed } from './elements';
+import { emptyHistory, record, redo as redoHistory, undo as undoHistory, type History } from './history';
+import type { Bounds, Camera, Point, SceneElement, Style, Tool } from './types';
+
+export type Editing =
+  | { kind: 'text'; id: string | null; x: number; y: number; text: string }
+  | { kind: 'formula'; id: string | null; x: number; y: number; latex: string };
+
+export interface EditorState {
+  elements: readonly SceneElement[];
+  selectedIds: readonly string[];
+  tool: Tool;
+  camera: Camera;
+  /** Defaults for new elements; also what the property panel shows with nothing selected. */
+  style: Style;
+  history: History;
+  editing: Editing | null;
+  marquee: Bounds | null;
+  theme: 'light' | 'dark';
+  grid: boolean;
+}
+
+export interface EditorDeps {
+  measureText: (text: string, fontSize: number) => { width: number; height: number };
+  /** `null` when the LaTeX does not render. */
+  measureFormula: (latex: string, fontSize: number) => { width: number; height: number } | null;
+}
+
+export type StylePatch = Partial<Style>;
+
+const PASTE_OFFSET = 16;
+
+export class EditorStore {
+  private state: EditorState;
+  private listeners = new Set<() => void>();
+  private clipboard: SceneElement[] = [];
+  private pasteCount = 0;
+
+  constructor(private readonly deps: EditorDeps, initial?: Partial<EditorState>) {
+    this.state = {
+      elements: [],
+      selectedIds: [],
+      tool: 'select',
+      camera: INITIAL_CAMERA,
+      style: DEFAULT_STYLE,
+      history: emptyHistory(),
+      editing: null,
+      marquee: null,
+      theme: 'light',
+      grid: false,
+      ...initial,
+    };
+  }
+
+  getState = (): EditorState => this.state;
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  private set(patch: Partial<EditorState>): void {
+    this.state = { ...this.state, ...patch };
+    this.listeners.forEach((l) => l());
+  }
+
+  // ----- tools and view -----
+
+  setTool(tool: Tool): void {
+    this.set({ tool, editing: null, selectedIds: tool === 'select' ? this.state.selectedIds : [] });
+  }
+
+  setCamera(camera: Camera): void {
+    this.set({ camera });
+  }
+
+  panBy(screenDelta: Point): void {
+    this.set({ camera: panBy(this.state.camera, screenDelta) });
+  }
+
+  zoom(factor: number, screenPoint: Point): void {
+    this.set({ camera: zoomAt(this.state.camera, factor, screenPoint) });
+  }
+
+  resetView(): void {
+    this.set({ camera: INITIAL_CAMERA });
+  }
+
+  setTheme(theme: 'light' | 'dark'): void {
+    this.set({ theme });
+  }
+
+  toggleGrid(): void {
+    this.set({ grid: !this.state.grid });
+  }
+
+  setMarquee(marquee: Bounds | null): void {
+    this.set({ marquee });
+  }
+
+  // ----- selection -----
+
+  select(ids: readonly string[]): void {
+    this.set({ selectedIds: ids });
+  }
+
+  selectAll(): void {
+    this.set({ selectedIds: this.state.elements.map((e) => e.id), tool: 'select' });
+  }
+
+  getSelected(): SceneElement[] {
+    const ids = new Set(this.state.selectedIds);
+    return this.state.elements.filter((e) => ids.has(e.id));
+  }
+
+  // ----- raw element access for gestures (no history) -----
+
+  /** Replaces the elements without touching history. Gestures call this while dragging. */
+  setElements(elements: readonly SceneElement[]): void {
+    this.set({ elements });
+  }
+
+  /** Remember `before` as an undo point if the elements really changed. */
+  commit(before: readonly SceneElement[]): void {
+    if (before === this.state.elements) return;
+    this.set({ history: record(this.state.history, before) });
+  }
+
+  /** A change made in one step: applies it and records history. */
+  private change(next: readonly SceneElement[], selectedIds: readonly string[] = this.state.selectedIds): void {
+    const before = this.state.elements;
+    this.set({ elements: next, selectedIds, history: record(this.state.history, before) });
+  }
+
+  // ----- editing the selection -----
+
+  update(ids: readonly string[], patch: (el: SceneElement) => SceneElement): void {
+    const set = new Set(ids);
+    this.change(this.state.elements.map((e) => (set.has(e.id) ? patch(e) : e)));
+  }
+
+  setStyle(patch: StylePatch): void {
+    const style = { ...this.state.style, ...patch };
+    const selected = this.getSelected();
+    if (selected.length === 0) return this.set({ style });
+    const { fontSize, ...visual } = patch;
+    const set = new Set(selected.map((e) => e.id));
+    const next = this.state.elements.map((e) => {
+      if (!set.has(e.id)) return e;
+      const updated = { ...e, ...visual } as SceneElement;
+      return fontSize !== undefined && hasFont(e) ? this.refit({ ...updated, fontSize } as SceneElement) : updated;
+    });
+    const before = this.state.elements;
+    this.set({ style, elements: next, history: record(this.state.history, before) });
+  }
+
+  /** Re-measure text and formulas after their content or font size changed. */
+  private refit(el: SceneElement): SceneElement {
+    if (el.type === 'text') return { ...el, ...this.deps.measureText(el.text, el.fontSize) };
+    if (el.type === 'formula') return { ...el, ...(this.deps.measureFormula(el.latex, el.fontSize) ?? {}) };
+    return el;
+  }
+
+  deleteSelected(): void {
+    if (this.state.selectedIds.length === 0) return;
+    const set = new Set(this.state.selectedIds);
+    this.change(this.state.elements.filter((e) => !set.has(e.id)), []);
+  }
+
+  duplicateSelected(): void {
+    const copies = this.cloneForInsert(this.getSelected(), PASTE_OFFSET);
+    if (copies.length === 0) return;
+    this.change([...this.state.elements, ...copies], copies.map((c) => c.id));
+  }
+
+  copy(): void {
+    this.clipboard = this.getSelected();
+    this.pasteCount = 0;
+  }
+
+  paste(): void {
+    if (this.clipboard.length === 0) return;
+    this.pasteCount += 1;
+    const copies = this.cloneForInsert(this.clipboard, PASTE_OFFSET * this.pasteCount);
+    this.change([...this.state.elements, ...copies], copies.map((c) => c.id));
+    this.set({ tool: 'select' });
+  }
+
+  private cloneForInsert(source: readonly SceneElement[], offset: number): SceneElement[] {
+    return source.map((e) => ({ ...e, id: newId(), seed: randomSeed(), x: e.x + offset, y: e.y + offset }));
+  }
+
+  nudge(dx: number, dy: number): void {
+    if (this.state.selectedIds.length === 0) return;
+    this.update(this.state.selectedIds, (e) => ({ ...e, x: e.x + dx, y: e.y + dy }));
+  }
+
+  reorder(where: 'front' | 'back' | 'forward' | 'backward'): void {
+    const ids = new Set(this.state.selectedIds);
+    if (ids.size === 0) return;
+    const list = [...this.state.elements];
+    if (where === 'front' || where === 'back') {
+      const picked = list.filter((e) => ids.has(e.id));
+      const rest = list.filter((e) => !ids.has(e.id));
+      return this.change(where === 'front' ? [...rest, ...picked] : [...picked, ...rest]);
+    }
+    const step = where === 'forward' ? 1 : -1;
+    const order = where === 'forward' ? [...list.keys()].reverse() : [...list.keys()];
+    for (const i of order) {
+      const j = i + step;
+      if (ids.has(list[i]!.id) && j >= 0 && j < list.length && !ids.has(list[j]!.id)) {
+        [list[i], list[j]] = [list[j]!, list[i]!];
+      }
+    }
+    this.change(list);
+  }
+
+  clear(): void {
+    if (this.state.elements.length === 0) return;
+    this.change([], []);
+  }
+
+  /** Replaces the whole board (opening a file); history starts fresh. */
+  load(elements: readonly SceneElement[]): void {
+    this.set({ elements, selectedIds: [], history: emptyHistory(), editing: null, camera: INITIAL_CAMERA });
+  }
+
+  // ----- history -----
+
+  private keepExisting(ids: readonly string[], elements: readonly SceneElement[]): string[] {
+    const alive = new Set(elements.map((e) => e.id));
+    return ids.filter((id) => alive.has(id));
+  }
+
+  undo(): void {
+    const result = undoHistory(this.state.history, this.state.elements);
+    if (!result) return;
+    this.set({ ...result, selectedIds: this.keepExisting(this.state.selectedIds, result.elements), editing: null });
+  }
+
+  redo(): void {
+    const result = redoHistory(this.state.history, this.state.elements);
+    if (!result) return;
+    this.set({ ...result, selectedIds: this.keepExisting(this.state.selectedIds, result.elements), editing: null });
+  }
+
+  // ----- text and formula editing -----
+
+  startEdit(editing: Editing): void {
+    this.set({ editing });
+  }
+
+  cancelEdit(): void {
+    this.set({ editing: null, tool: 'select' });
+  }
+
+  commitText(raw: string): void {
+    const editing = this.state.editing;
+    if (!editing || editing.kind !== 'text') return;
+    const text = raw.replace(/\s+$/, '');
+    const empty = text.trim() === '';
+    if (editing.id) {
+      const id = editing.id;
+      if (empty) this.change(this.state.elements.filter((e) => e.id !== id), []);
+      else this.update([id], (e) => (e.type === 'text' ? { ...e, text, ...this.deps.measureText(text, e.fontSize) } : e));
+    } else if (!empty) {
+      const el = createElement('text', editing.x, editing.y, this.state.style);
+      if (el.type === 'text') {
+        const made = { ...el, text, ...this.deps.measureText(text, el.fontSize) };
+        this.change([...this.state.elements, made], [made.id]);
+      }
+    }
+    this.set({ editing: null, tool: 'select' });
+  }
+
+  /**
+   * Creates or updates a formula. Returns `false` (and keeps the editor open) when the LaTeX
+   * does not render; empty input just closes the editor.
+   */
+  commitFormula(raw: string): boolean {
+    const editing = this.state.editing;
+    if (!editing || editing.kind !== 'formula') return true;
+    const latex = raw.trim();
+    if (latex === '') {
+      if (editing.id) {
+        const id = editing.id;
+        this.change(this.state.elements.filter((e) => e.id !== id), []);
+      }
+      this.set({ editing: null, tool: 'select' });
+      return true;
+    }
+    if (editing.id) {
+      const target = this.state.elements.find((e) => e.id === editing.id);
+      if (!target || target.type !== 'formula') return true;
+      const size = this.deps.measureFormula(latex, target.fontSize);
+      if (!size) return false;
+      this.update([target.id], (e) => (e.type === 'formula' ? { ...e, latex, ...size } : e));
+    } else {
+      const el = createElement('formula', editing.x, editing.y, this.state.style);
+      if (el.type !== 'formula') return true;
+      const size = this.deps.measureFormula(latex, el.fontSize);
+      if (!size) return false;
+      const made = { ...el, latex, ...size };
+      this.change([...this.state.elements, made], [made.id]);
+    }
+    this.set({ editing: null, tool: 'select' });
+    return true;
+  }
+}
+
+export function createEditorStore(deps: EditorDeps, initial?: Partial<EditorState>): EditorStore {
+  return new EditorStore(deps, initial);
+}
