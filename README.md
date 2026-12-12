@@ -15,7 +15,7 @@ Requer Node 20 ou mais novo.
 
 ## O que tem
 
-- Ferramentas: selecionar, mover o quadro, retângulo, losango, elipse, seta, linha, lápis, texto, **fórmula** e borracha.
+- Ferramentas: selecionar, mover o quadro, retângulo, losango, elipse, seta, linha, **seta em ângulo** (tecla `C`; segue em ângulos retos e muda de direção, e dá para arrastar a bolinha do meio para mover a dobra), lápis, texto, **fórmula** e borracha.
 - Traço à mão (roughjs), com estilos reto, à mão e rabisco; cores de traço e de fundo; espessura; opacidade.
 - Selecionar vários, mover, redimensionar, duplicar, copiar e colar, ordem das camadas, desfazer e refazer.
 - Zoom e movimento do quadro (roda do mouse, Ctrl + roda, Espaço + arrastar), grade e tema escuro.

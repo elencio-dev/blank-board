@@ -9,6 +9,7 @@ const KEY_TO_TOOL: Record<string, Tool> = {
   o: 'ellipse', '5': 'ellipse',
   a: 'arrow', '6': 'arrow',
   l: 'line', '7': 'line',
+  c: 'elbow',
   p: 'freedraw', '8': 'freedraw',
   t: 'text', '9': 'text',
   f: 'formula',

@@ -8,6 +8,7 @@ export type Tool =
   | 'ellipse'
   | 'arrow'
   | 'line'
+  | 'elbow'
   | 'freedraw'
   | 'text'
   | 'formula'
@@ -39,6 +40,8 @@ export interface ShapeElement extends Common {
 export interface LinearElement extends Common {
   type: 'line' | 'arrow' | 'freedraw';
   points: Point[];
+  /** An arrow whose segments are all horizontal or vertical (right-angle turns). */
+  elbow?: boolean;
 }
 
 export interface TextElement extends Common {

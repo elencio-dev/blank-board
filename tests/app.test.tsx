@@ -249,3 +249,23 @@ describe('shortcuts are visible next to what they do', () => {
     expect(store.getState().elements).toHaveLength(2);
   });
 });
+
+describe('elbow arrow tool', () => {
+  it('is in the toolbar with its key, and the C key selects it', async () => {
+    const store = renderApp();
+    const button = screen.getByRole('button', { name: 'Seta em ângulo' });
+    expect(within(button).getByText('C')).toBeInTheDocument();
+    await userEvent.keyboard('c');
+    expect(store.getState().tool).toBe('elbow');
+  });
+
+  it('draws a right-angle arrow with the mouse', async () => {
+    const store = renderApp();
+    await userEvent.click(screen.getByRole('button', { name: 'Seta em ângulo' }));
+    const canvas = screen.getByTestId('canvas');
+    fireEvent.pointerDown(canvas, { clientX: 10, clientY: 10, button: 0 });
+    fireEvent.pointerMove(canvas, { clientX: 110, clientY: 50 });
+    fireEvent.pointerUp(canvas, { clientX: 110, clientY: 50 });
+    expect(store.getState().elements[0]).toMatchObject({ type: 'arrow', elbow: true });
+  });
+});

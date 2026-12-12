@@ -107,6 +107,26 @@ export function hitTest(el: SceneElement, p: Point, tolerance: number): boolean 
   }
 }
 
+/** Right-angle route from (0,0) to (dx,dy): across, turn, continue. */
+export function elbowPoints(dx: number, dy: number): Point[] {
+  if (dx === 0 || dy === 0) return [[0, 0], [dx, dy]];
+  if (Math.abs(dx) >= Math.abs(dy)) return [[0, 0], [dx / 2, 0], [dx / 2, dy], [dx, dy]];
+  return [[0, 0], [0, dy / 2], [dx, dy / 2], [dx, dy]];
+}
+
+/** Does this elbow arrow start by going sideways (otherwise it starts vertically)? */
+export function elbowStartsHorizontal(el: { points: readonly Point[] }): boolean {
+  return el.points[0]![1] === el.points[1]![1];
+}
+
+/** Where to grab the middle segment of an elbow arrow to move the bend. */
+export function bendHandlePosition(el: SceneElement): Point | null {
+  if (!isLinear(el) || !el.elbow || el.points.length !== 4) return null;
+  const a = el.points[1]!;
+  const b = el.points[2]!;
+  return [el.x + (a[0] + b[0]) / 2, el.y + (a[1] + b[1]) / 2];
+}
+
 export const HANDLES: HandleName[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 
 export function handlePosition(b: Bounds, handle: HandleName): Point {

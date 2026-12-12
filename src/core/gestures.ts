@@ -1,6 +1,9 @@
 import { createElement, isLinear } from './elements';
 import {
   applyBounds,
+  bendHandlePosition,
+  elbowPoints,
+  elbowStartsHorizontal,
   containsBounds,
   getBounds,
   hitHandle,
@@ -31,6 +34,7 @@ type Gesture =
   | { kind: 'marquee'; start: Point; additive: boolean; base: readonly string[] }
   | { kind: 'pan'; last: Point }
   | { kind: 'place'; editor: 'text' | 'formula'; at: Point }
+  | { kind: 'bend'; id: string; before: readonly SceneElement[] }
   | { kind: 'erase'; before: readonly SceneElement[]; last: Point };
 
 const HIT_PX = 6;
@@ -38,7 +42,7 @@ const HANDLE_PX = 9;
 const MIN_DRAG = 3;
 const SNAP = Math.PI / 12;
 
-const DRAWING = new Set(['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'freedraw']);
+const DRAWING = new Set(['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'elbow', 'freedraw']);
 
 /** Turns pointer events into editor actions. Knows nothing about React or the DOM. */
 export class Gestures {
@@ -55,6 +59,14 @@ export class Gestures {
     const list = this.store.getState().elements;
     for (let i = list.length - 1; i >= 0; i--) if (hitTest(list[i]!, p, tolerance)) return list[i];
     return undefined;
+  }
+
+  private bendHandleHit(p: Point): SceneElement | null {
+    const selected = this.store.getSelected();
+    if (selected.length !== 1) return null;
+    const handle = bendHandlePosition(selected[0]!);
+    if (!handle) return null;
+    return Math.hypot(p[0] - handle[0], p[1] - handle[1]) <= HANDLE_PX / this.zoom ? selected[0]! : null;
   }
 
   private selectionHandle(p: Point): { el: SceneElement; handle: HandleName } | null {
@@ -90,7 +102,8 @@ export class Gestures {
 
   private startDrawing(e: PointerInfo): void {
     const { tool, style, elements } = this.store.getState();
-    const el = createElement(tool as SceneElement['type'], e.scene[0], e.scene[1], style);
+    const made = createElement(tool === 'elbow' ? 'arrow' : (tool as SceneElement['type']), e.scene[0], e.scene[1], style);
+    const el = tool === 'elbow' && isLinear(made) ? { ...made, elbow: true } : made;
     this.store.setElements([...elements, el]);
     this.store.select([]);
     this.gesture = { kind: 'draw', id: el.id, start: e.scene, before: elements };
@@ -98,6 +111,11 @@ export class Gestures {
 
   private startSelect(e: PointerInfo): void {
     const state = this.store.getState();
+    const bend = this.bendHandleHit(e.scene);
+    if (bend) {
+      this.gesture = { kind: 'bend', id: bend.id, before: state.elements };
+      return;
+    }
     const onHandle = this.selectionHandle(e.scene);
     if (onHandle) {
       this.gesture = {
@@ -140,6 +158,8 @@ export class Gestures {
         return this.moveSelection(g, e.scene);
       case 'resize':
         return this.resizeSelection(g, e);
+      case 'bend':
+        return this.moveBend(g, e.scene);
       case 'marquee':
         return this.updateMarquee(g, e.scene);
       case 'erase':
@@ -163,8 +183,10 @@ export class Gestures {
       if (Math.hypot(point[0] - last[0], point[1] - last[1]) < 1 / this.zoom) return;
       next = { ...current, points: [...current.points, point] };
     } else if (isLinear(current)) {
-      if (e.shift) p = snapAngle(g.start, p);
-      next = { ...current, points: [[0, 0], [p[0] - g.start[0], p[1] - g.start[1]]], width: Math.abs(p[0] - g.start[0]), height: Math.abs(p[1] - g.start[1]) };
+      if (e.shift && !current.elbow) p = snapAngle(g.start, p);
+      const dx = p[0] - g.start[0];
+      const dy = p[1] - g.start[1];
+      next = { ...current, points: current.elbow ? elbowPoints(dx, dy) : [[0, 0], [dx, dy]], width: Math.abs(p[0] - g.start[0]), height: Math.abs(p[1] - g.start[1]) };
     } else {
       let box = rectFromPoints(g.start, p);
       if (e.shift) {
@@ -174,6 +196,18 @@ export class Gestures {
       next = { ...current, ...box };
     }
     this.store.setElements(state.elements.map((el) => (el.id === g.id ? next : el)));
+  }
+
+  /** Slides the middle segment of an elbow arrow sideways (or up and down). */
+  private moveBend(g: Extract<Gesture, { kind: 'bend' }>, p: Point): void {
+    const list = this.store.getState().elements;
+    const el = list.find((x) => x.id === g.id);
+    if (!el || !isLinear(el) || el.points.length !== 4) return;
+    const [a, b, c, d] = el.points as [Point, Point, Point, Point];
+    const points: Point[] = elbowStartsHorizontal(el)
+      ? [a, [p[0] - el.x, b[1]], [p[0] - el.x, c[1]], d]
+      : [a, [b[0], p[1] - el.y], [c[0], p[1] - el.y], d];
+    this.store.setElements(list.map((x) => (x.id === g.id ? { ...el, points } : x)));
   }
 
   private moveSelection(g: Extract<Gesture, { kind: 'move' }>, p: Point): void {
@@ -233,6 +267,7 @@ export class Gestures {
         if (g.moved) this.store.commit(g.before);
         return;
       case 'resize':
+      case 'bend':
       case 'erase':
         this.store.commit(g.before);
         return;

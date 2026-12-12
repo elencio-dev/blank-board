@@ -8,6 +8,7 @@ const PATHS: Record<string, string> = {
   ellipse: 'M12 5c5 0 9 3 9 7s-4 7-9 7-9-3-9-7 4-7 9-7z',
   arrow: 'M5 19L19 5m0 0h-7m7 0v7',
   line: 'M5 19L19 5',
+  elbow: 'M4 18h7V6h6m0 0l-3-3m3 3l-3 3',
   freedraw: 'M4 20l1-4L16 5l3 3L8 19z M14 7l3 3',
   text: 'M6 6h12M12 6v13M9 19h6',
   formula: 'M17 5H8l5 7-5 7h9',

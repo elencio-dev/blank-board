@@ -70,3 +70,11 @@ describe('serialize', () => {
     expect(parseScene(text)).toHaveLength(1);
   });
 });
+
+describe('elbow arrows in files', () => {
+  it('keep their elbow flag when saved and opened', () => {
+    const a = { ...createElement('arrow', 0, 0), elbow: true, points: [[0, 0], [5, 0], [5, 5], [10, 5]] };
+    const out = parseScene(serializeScene([a as never]));
+    expect(out[0]).toMatchObject({ elbow: true });
+  });
+});

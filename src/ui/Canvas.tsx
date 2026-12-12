@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { screenToScene } from '../core/camera';
-import { HANDLES, getBounds, handlePosition, unionBounds } from '../core/geometry';
+import { HANDLES, bendHandlePosition, getBounds, handlePosition, unionBounds } from '../core/geometry';
 import type { Gestures, PointerInfo } from '../core/gestures';
 import type { EditorStore } from '../core/store';
 import type { Point } from '../core/types';
@@ -105,6 +105,9 @@ export function Canvas({ store, gestures }: { store: EditorStore; gestures: Gest
                   return <rect key={h} x={hx - handleSize / 2} y={hy - handleSize / 2} width={handleSize} height={handleSize} className="handle" strokeWidth={1 / camera.zoom} />;
                 })}
             </g>
+          )}
+          {selected.length === 1 && !editing && bendHandlePosition(selected[0]!) && (
+            <circle cx={bendHandlePosition(selected[0]!)![0]} cy={bendHandlePosition(selected[0]!)![1]} r={handleSize / 1.6} className="handle bend" strokeWidth={1 / camera.zoom} pointerEvents="none" />
           )}
           {marquee && <rect x={marquee.x} y={marquee.y} width={marquee.width} height={marquee.height} className="marquee" strokeWidth={1 / camera.zoom} pointerEvents="none" />}
         </g>

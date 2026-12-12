@@ -349,3 +349,68 @@ describe('opening an editor must not lose focus to the click that opened it', ()
     expect(t.store.getState().editing).toMatchObject({ kind: 'text', x: 5, y: 5 });
   });
 });
+
+describe('elbow arrows (lines that change direction)', () => {
+  function elbow(from: [number, number], to: [number, number]) {
+    t.store.setTool('elbow');
+    drag(t.gestures, from, to);
+    return els(t.store)[0] as LinearElement;
+  }
+
+  it('goes across, turns, and continues, ending in an arrowhead', () => {
+    const a = elbow([0, 0], [100, 40]);
+    expect(a.type).toBe('arrow');
+    expect(a.elbow).toBe(true);
+    expect(a.points).toEqual([[0, 0], [50, 0], [50, 40], [100, 40]]);
+  });
+
+  it('turns the other way when the drag is mostly vertical', () => {
+    expect(elbow([0, 0], [20, 100]).points).toEqual([[0, 0], [0, 50], [20, 50], [20, 100]]);
+  });
+
+  it('stays straight when start and end are aligned', () => {
+    expect(elbow([0, 0], [100, 0]).points).toEqual([[0, 0], [100, 0]]);
+  });
+
+  it('every segment is horizontal or vertical, also towards the top-left', () => {
+    const a = elbow([200, 200], [120, 90]);
+    for (let i = 1; i < a.points.length; i++) {
+      const [p, q] = [a.points[i - 1]!, a.points[i]!];
+      expect(p[0] === q[0] || p[1] === q[1]).toBe(true);
+    }
+  });
+
+  it('can be selected by clicking any of its segments', () => {
+    elbow([0, 0], [100, 40]);
+    t.store.select([]);
+    t.gestures.down(info(50, 20)); // the vertical middle segment
+    t.gestures.up(info(50, 20));
+    expect(t.store.getState().selectedIds).toHaveLength(1);
+  });
+
+  it('dragging the bend handle moves the middle segment', () => {
+    const a = elbow([0, 0], [100, 40]); // selected after drawing; bend handle at (50, 20)
+    drag(t.gestures, [50, 20], [80, 20]);
+    const out = els(t.store)[0] as LinearElement;
+    expect(out.points).toEqual([[0, 0], [80, 0], [80, 40], [100, 40]]);
+    expect(out.id).toBe(a.id);
+    t.store.undo();
+    expect((els(t.store)[0] as LinearElement).points[1]).toEqual([50, 0]);
+  });
+
+  it('the bend handle of a vertical-first arrow moves the middle segment up and down', () => {
+    elbow([0, 0], [20, 100]);
+    drag(t.gestures, [10, 50], [10, 70]);
+    expect((els(t.store)[0] as LinearElement).points).toEqual([[0, 0], [0, 70], [20, 70], [20, 100]]);
+  });
+
+  it('resizing keeps every segment straight', () => {
+    elbow([0, 0], [100, 40]);
+    drag(t.gestures, [100, 40], [200, 100]); // south-east handle
+    const a = els(t.store)[0] as LinearElement;
+    expect(a.points[3]).toEqual([200, 100]);
+    for (let i = 1; i < a.points.length; i++) {
+      expect(a.points[i - 1]![0] === a.points[i]![0] || a.points[i - 1]![1] === a.points[i]![1]).toBe(true);
+    }
+  });
+});
