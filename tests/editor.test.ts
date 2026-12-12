@@ -322,3 +322,30 @@ describe('view', () => {
     expect(t.store.getState().history.past).toHaveLength(0);
   });
 });
+
+describe('opening an editor must not lose focus to the click that opened it', () => {
+  it('text and formula editors open when the click is released, not when it is pressed', () => {
+    // Pressing the mouse on the canvas moves focus to the page; an editor opened at that moment
+    // would lose focus immediately and close itself. Opening on release keeps it.
+    t.store.setTool('text');
+    t.gestures.down(info(50, 60));
+    expect(t.store.getState().editing).toBeNull();
+    t.gestures.up(info(50, 60));
+    expect(t.store.getState().editing).toMatchObject({ kind: 'text', x: 50, y: 60 });
+
+    t.store.cancelEdit();
+    t.store.setTool('formula');
+    t.gestures.down(info(10, 20));
+    expect(t.store.getState().editing).toBeNull();
+    t.gestures.up(info(10, 20));
+    expect(t.store.getState().editing).toMatchObject({ kind: 'formula', x: 10, y: 20 });
+  });
+
+  it('dragging with the text tool places the text where the press started', () => {
+    t.store.setTool('text');
+    t.gestures.down(info(5, 5));
+    t.gestures.move(info(40, 40));
+    t.gestures.up(info(40, 40));
+    expect(t.store.getState().editing).toMatchObject({ kind: 'text', x: 5, y: 5 });
+  });
+});

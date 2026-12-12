@@ -28,11 +28,11 @@ export function Toolbar({ store }: { store: EditorStore }) {
           className={tool === t.tool ? 'tool active' : 'tool'}
           aria-label={t.label}
           aria-pressed={tool === t.tool}
-          title={`${t.label} — ${t.key} ou ${(i + 1) % 10}`}
+          title={`${t.label} — tecla ${t.key} ou ${(i + 1) % 10}`}
           onClick={() => store.setTool(t.tool)}
         >
           <Icon name={t.tool} />
-          <span className="key">{(i + 1) % 10}</span>
+          <span className="key" aria-hidden="true">{t.key}</span>
         </button>
       ))}
     </div>

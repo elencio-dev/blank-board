@@ -1,20 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { EditorStore } from '../core/store';
 import { isMathReady, renderLatex } from '../render/formula';
+import { SNIPPET_GROUPS } from './snippets';
 import { useEditorState, useMathReady } from './useEditor';
-
-const SNIPPETS: Array<{ label: string; latex: string; title: string }> = [
-  { label: 'a/b', latex: '\\frac{a}{b}', title: 'Fração' },
-  { label: 'x²', latex: 'x^{2}', title: 'Potência' },
-  { label: 'xₙ', latex: 'x_{n}', title: 'Índice' },
-  { label: '√', latex: '\\sqrt{x}', title: 'Raiz quadrada' },
-  { label: '∑', latex: '\\sum_{i=1}^{n} i', title: 'Somatório' },
-  { label: '∫', latex: '\\int_{a}^{b} f(x)\\,dx', title: 'Integral' },
-  { label: 'lim', latex: '\\lim_{x \\to \\infty} f(x)', title: 'Limite' },
-  { label: '[ ]', latex: '\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}', title: 'Matriz' },
-  { label: 'α β', latex: '\\alpha + \\beta', title: 'Letras gregas' },
-  { label: '≤ ≠', latex: 'a \\leq b \\neq c', title: 'Comparações' },
-];
 
 const EXAMPLES = [
   { label: 'Bhaskara', latex: 'x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}' },
@@ -31,6 +19,7 @@ export function FormulaDialog({ store }: { store: EditorStore }) {
 function Dialog({ store, initial, isEdit }: { store: EditorStore; initial: string; isEdit: boolean }) {
   const [latex, setLatex] = useState(initial);
   const [error, setError] = useState(false);
+  const [group, setGroup] = useState(0);
   const ref = useRef<HTMLTextAreaElement>(null);
   useMathReady();
   useEffect(() => {
@@ -63,8 +52,15 @@ function Dialog({ store, initial, isEdit }: { store: EditorStore; initial: strin
       <div className="modal" role="dialog" aria-modal="true" aria-label={isEdit ? 'Editar fórmula' : 'Nova fórmula'}>
         <h2>{isEdit ? 'Editar fórmula' : 'Nova fórmula'}</h2>
         <p className="hint">Escreva em LaTeX. Ex.: <code>\frac&#123;a&#125;&#123;b&#125;</code>, <code>x^2</code>, <code>\sqrt&#123;x&#125;</code>.</p>
+        <div className="tabs" role="tablist" aria-label="Grupos de atalhos">
+          {SNIPPET_GROUPS.map((g, i) => (
+            <button key={g.name} type="button" role="tab" aria-selected={group === i} className={group === i ? 'tab active' : 'tab'} onClick={() => setGroup(i)}>
+              {g.name}
+            </button>
+          ))}
+        </div>
         <div className="snippets" role="group" aria-label="Atalhos de fórmula">
-          {SNIPPETS.map((s) => (
+          {SNIPPET_GROUPS[group]!.items.map((s) => (
             <button key={s.title} type="button" title={s.title} aria-label={s.title} onClick={() => insertAtCursor(s.latex)}>
               {s.label}
             </button>

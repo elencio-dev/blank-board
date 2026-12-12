@@ -85,11 +85,19 @@ export function PropertiesPanel({ store }: { store: EditorStore }) {
       {selected.length > 0 && (
         <fieldset>
           <legend>Ações</legend>
-          <div className="row">
-            <button type="button" className="icon-btn" title="Trazer para frente (])" aria-label="Trazer para frente" onClick={() => store.reorder('front')}><Icon name="front" /></button>
-            <button type="button" className="icon-btn" title="Enviar para trás ([)" aria-label="Enviar para trás" onClick={() => store.reorder('back')}><Icon name="back" /></button>
-            <button type="button" className="icon-btn" title="Duplicar (Ctrl+D)" aria-label="Duplicar" onClick={() => store.duplicateSelected()}><Icon name="copy" /></button>
-            <button type="button" className="icon-btn" title="Apagar (Delete)" aria-label="Apagar" onClick={() => store.deleteSelected()}><Icon name="trash" /></button>
+          <div className="actions-list">
+            {[
+              { label: 'Trazer para frente', keys: ']', icon: 'front' as const, run: () => store.reorder('front') },
+              { label: 'Enviar para trás', keys: '[', icon: 'back' as const, run: () => store.reorder('back') },
+              { label: 'Duplicar', keys: 'Ctrl+D', icon: 'copy' as const, run: () => store.duplicateSelected() },
+              { label: 'Apagar', keys: 'Delete', icon: 'trash' as const, run: () => store.deleteSelected() },
+            ].map((a) => (
+              <button key={a.label} type="button" className="action-row" aria-label={a.label} onClick={a.run}>
+                <Icon name={a.icon} size={16} />
+                <span>{a.label}</span>
+                <kbd>{a.keys}</kbd>
+              </button>
+            ))}
           </div>
         </fieldset>
       )}

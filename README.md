@@ -21,9 +21,13 @@ Requer Node 20 ou mais novo.
 - Zoom e movimento do quadro (roda do mouse, Ctrl + roda, Espaço + arrastar), grade e tema escuro.
 - Exportar PNG e SVG, salvar e abrir arquivo `.json`; o quadro também é lembrado no navegador.
 
+## Atalhos
+
+Cada ferramenta mostra a sua tecla no próprio botão (V, H, R, D, O, A, L, P, T, F, E), e as ações da seleção listam os seus atalhos. Tecle `?` para ver todos.
+
 ## Fórmulas
 
-Com a ferramenta **Fórmula** (tecla `F`), clique no quadro e escreva em LaTeX. O diálogo mostra a pré-visualização na hora, tem atalhos (fração, raiz, somatório, integral, matriz…) e avisa quando a fórmula não é válida. Dê duplo clique numa fórmula para editá-la. Ela se comporta como qualquer elemento: muda de cor, de tamanho, move, duplica e vai para o PNG e o SVG.
+Com a ferramenta **Fórmula** (tecla `F`), clique no quadro e escreva em LaTeX. O diálogo mostra a pré-visualização na hora e tem atalhos em quatro grupos: Básico (fração, raiz, somatório, integral, matriz…), **Lógica** (XOR, AND, OR, NOT, NAND, NOR, XNOR, implicação…), Conjuntos e Símbolos. Ele e avisa quando a fórmula não é válida. Dê duplo clique numa fórmula para editá-la. Ela se comporta como qualquer elemento: muda de cor, de tamanho, move, duplica e vai para o PNG e o SVG.
 
 A renderização usa o MathJax (SVG, sem fontes externas), copiado de `node_modules` para `public/` automaticamente.
 

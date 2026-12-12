@@ -45,7 +45,12 @@ button:disabled { opacity: 0.4; cursor: default; }
 .tool { position: relative; width: 40px; height: 40px; border: 0; background: transparent; border-radius: 8px; display: grid; place-items: center; }
 .tool:hover { background: var(--accent-soft); }
 .tool.active { background: var(--accent-soft); color: var(--accent); }
-.tool .key { position: absolute; right: 4px; bottom: 1px; font-size: 9px; color: var(--muted); }
+.tool .key { position: absolute; right: 3px; bottom: 0; font-size: 10px; font-weight: 600; color: var(--muted); }
+.tool.active .key { color: var(--accent); }
+.actions-list { display: grid; gap: 2px; }
+.action-row { display: flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 6px 8px; border-radius: 6px; text-align: left; }
+.action-row:hover { background: var(--accent-soft); }
+.action-row span { flex: 1; font-size: 13px; }
 
 .menu-wrap { position: absolute; top: 12px; left: 12px; }
 .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; background: var(--panel); border: 0; border-radius: 10px; box-shadow: var(--shadow); }
@@ -90,6 +95,9 @@ kbd { font: 11px ui-monospace, monospace; background: var(--accent-soft); border
 .modal h2 { margin: 0; font-size: 18px; }
 .hint, .muted { color: var(--muted); font-size: 13px; margin: 0; }
 .hint code { background: var(--accent-soft); padding: 1px 4px; border-radius: 4px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); }
+.tab { border: 0; background: transparent; padding: 6px 12px; border-bottom: 2px solid transparent; color: var(--muted); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 .snippets { display: flex; flex-wrap: wrap; gap: 6px; }
 .snippets button { min-width: 44px; height: 36px; border: 1px solid var(--border); background: transparent; border-radius: 8px; }
 .snippets button:hover { background: var(--accent-soft); }

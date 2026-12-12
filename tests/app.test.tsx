@@ -186,3 +186,66 @@ describe('menu', () => {
     expect(loadSaved()?.elements).toHaveLength(1);
   });
 });
+
+describe('formula shortcut groups', () => {
+  it('switching to Lógica and clicking XOR writes \\oplus', async () => {
+    const store = renderApp();
+    store.setTool('formula');
+    fireEvent.pointerDown(screen.getByTestId('canvas'), { clientX: 10, clientY: 10, button: 0 });
+    fireEvent.pointerUp(screen.getByTestId('canvas'), { clientX: 10, clientY: 10, button: 0 });
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('tab', { name: 'Lógica' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'XOR (ou exclusivo)' }));
+    expect(within(dialog).getByLabelText('Fórmula em LaTeX')).toHaveValue('a \\oplus b');
+  });
+});
+
+describe('adding text', () => {
+  it('click with the text tool opens a focused editor, and typing creates the text', async () => {
+    const store = renderApp();
+    await userEvent.click(screen.getByRole('button', { name: 'Texto' }));
+    const canvas = screen.getByTestId('canvas');
+    fireEvent.pointerDown(canvas, { clientX: 80, clientY: 90, button: 0 });
+    expect(screen.queryByLabelText('Texto do quadro')).not.toBeInTheDocument();
+    fireEvent.pointerUp(canvas, { clientX: 80, clientY: 90, button: 0 });
+    const box = await screen.findByLabelText('Texto do quadro');
+    expect(box).toHaveFocus();
+    await userEvent.type(box, 'Olá mundo');
+    await userEvent.keyboard('{Escape}');
+    expect(store.getState().elements[0]).toMatchObject({ type: 'text', text: 'Olá mundo', x: 80, y: 90 });
+    expect(screen.queryByLabelText('Texto do quadro')).not.toBeInTheDocument();
+  });
+
+  it('typing letters inside the editor does not switch tools', async () => {
+    const store = renderApp();
+    store.setTool('text');
+    fireEvent.pointerDown(screen.getByTestId('canvas'), { clientX: 0, clientY: 0, button: 0 });
+    fireEvent.pointerUp(screen.getByTestId('canvas'), { clientX: 0, clientY: 0, button: 0 });
+    await userEvent.type(await screen.findByLabelText('Texto do quadro'), 'retangulo');
+    expect(store.getState().tool).toBe('text');
+  });
+});
+
+describe('shortcuts are visible next to what they do', () => {
+  it('each tool shows its key on the button', () => {
+    renderApp();
+    const rect = screen.getByRole('button', { name: 'Retângulo' });
+    expect(within(rect).getByText('R')).toBeInTheDocument();
+    expect(within(screen.getByRole('button', { name: 'Fórmula' })).getByText('F')).toBeInTheDocument();
+    expect(within(screen.getByRole('button', { name: 'Borracha' })).getByText('E')).toBeInTheDocument();
+  });
+
+  it('the selection actions list their shortcuts', async () => {
+    const store = renderApp();
+    store.setTool('rectangle');
+    const canvas = screen.getByTestId('canvas');
+    fireEvent.pointerDown(canvas, { clientX: 0, clientY: 0, button: 0 });
+    fireEvent.pointerMove(canvas, { clientX: 50, clientY: 50 });
+    fireEvent.pointerUp(canvas, { clientX: 50, clientY: 50 });
+    const duplicate = await screen.findByRole('button', { name: 'Duplicar' });
+    expect(within(duplicate).getByText('Ctrl+D')).toBeInTheDocument();
+    expect(within(screen.getByRole('button', { name: 'Apagar' })).getByText('Delete')).toBeInTheDocument();
+    await userEvent.click(duplicate);
+    expect(store.getState().elements).toHaveLength(2);
+  });
+});

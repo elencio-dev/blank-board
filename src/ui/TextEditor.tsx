@@ -32,7 +32,7 @@ function Box({ store, initial, left, top, fontSize, color }: { store: EditorStor
     <textarea
       ref={ref}
       className="text-editor"
-      aria-label="Texto"
+      aria-label="Texto do quadro"
       value={value}
       rows={Math.max(1, value.split('\n').length)}
       style={{ left, top, fontSize, color, fontFamily: FONT_FAMILY }}

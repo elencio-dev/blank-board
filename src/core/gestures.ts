@@ -30,6 +30,7 @@ type Gesture =
   | { kind: 'resize'; id: string; handle: HandleName; original: SceneElement; bounds: Bounds; before: readonly SceneElement[] }
   | { kind: 'marquee'; start: Point; additive: boolean; base: readonly string[] }
   | { kind: 'pan'; last: Point }
+  | { kind: 'place'; editor: 'text' | 'formula'; at: Point }
   | { kind: 'erase'; before: readonly SceneElement[]; last: Point };
 
 const HIT_PX = 6;
@@ -71,12 +72,10 @@ export class Gestures {
       this.gesture = { kind: 'pan', last: e.screen };
       return;
     }
-    if (tool === 'text') {
-      this.store.startEdit({ kind: 'text', id: null, x: e.scene[0], y: e.scene[1], text: '' });
-      return;
-    }
-    if (tool === 'formula') {
-      this.store.startEdit({ kind: 'formula', id: null, x: e.scene[0], y: e.scene[1], latex: '' });
+    if (tool === 'text' || tool === 'formula') {
+      // Opened on release: pressing the mouse moves focus to the page, which would close
+      // an editor that had just opened.
+      this.gesture = { kind: 'place', editor: tool, at: e.scene };
       return;
     }
     if (tool === 'eraser') {
@@ -146,6 +145,9 @@ export class Gestures {
       case 'erase':
         this.eraseAlong(g.last, e.scene);
         g.last = e.scene;
+        return;
+      case 'place':
+        return;
     }
   }
 
@@ -236,6 +238,10 @@ export class Gestures {
         return;
       case 'marquee':
         this.store.setMarquee(null);
+        return;
+      case 'place':
+        if (g.editor === 'text') this.store.startEdit({ kind: 'text', id: null, x: g.at[0], y: g.at[1], text: '' });
+        else this.store.startEdit({ kind: 'formula', id: null, x: g.at[0], y: g.at[1], latex: '' });
     }
   }
 
