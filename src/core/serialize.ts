@@ -25,6 +25,7 @@ function isElement(value: unknown): value is SceneElement {
   const el = value as Record<string, unknown>;
   if (typeof el.id !== 'string' || typeof el.type !== 'string' || !TYPES.has(el.type)) return false;
   if (![el.x, el.y, el.width, el.height, el.strokeWidth, el.opacity, el.seed].every(isNumber)) return false;
+  if (el.angle !== undefined && !isNumber(el.angle)) return false;
   if (typeof el.strokeColor !== 'string' || typeof el.backgroundColor !== 'string') return false;
   if (el.type === 'line' || el.type === 'arrow' || el.type === 'freedraw') {
     return (

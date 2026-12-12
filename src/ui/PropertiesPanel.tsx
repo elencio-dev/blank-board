@@ -89,6 +89,7 @@ export function PropertiesPanel({ store }: { store: EditorStore }) {
             {[
               { label: 'Trazer para frente', keys: ']', icon: 'front' as const, run: () => store.reorder('front') },
               { label: 'Enviar para trás', keys: '[', icon: 'back' as const, run: () => store.reorder('back') },
+              { label: 'Girar 90°', keys: 'Alt+R', icon: 'rotate' as const, run: () => store.rotateSelected(Math.PI / 2) },
               { label: 'Duplicar', keys: 'Ctrl+D', icon: 'copy' as const, run: () => store.duplicateSelected() },
               { label: 'Apagar', keys: 'Delete', icon: 'trash' as const, run: () => store.deleteSelected() },
             ].map((a) => (

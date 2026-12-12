@@ -1,6 +1,7 @@
-import { reconcileBindings, detachMoved } from './binding';
+import { detachMoved, reconcileBindings } from './binding';
 import { INITIAL_CAMERA, panBy, zoomAt } from './camera';
 import { DEFAULT_STYLE, createElement, hasFont, newId, randomSeed } from './elements';
+import { rotateElements } from './rotation';
 import { emptyHistory, record, redo as redoHistory, undo as undoHistory, type History } from './history';
 import type { Binding, Bounds, Camera, Point, SceneElement, Style, Tool } from './types';
 
@@ -170,6 +171,13 @@ export class EditorStore {
     if (el.type === 'text') return { ...el, ...this.deps.measureText(el.text, el.fontSize) };
     if (el.type === 'formula') return { ...el, ...(this.deps.measureFormula(el.latex, el.fontSize) ?? {}) };
     return el;
+  }
+
+  /** Turns the selection clockwise by `delta` radians (around its common centre). */
+  rotateSelected(delta: number): void {
+    if (this.state.selectedIds.length === 0) return;
+    const ids = new Set(this.state.selectedIds);
+    this.change(detachMoved(rotateElements(this.state.elements, ids, delta), ids));
   }
 
   deleteSelected(): void {

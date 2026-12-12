@@ -6,6 +6,17 @@ import { FONT_FAMILY, LINE_HEIGHT } from './text';
 
 /** One element as SVG. Used by the board and by the SVG/PNG export, so they always match. */
 export const ElementView = memo(function ElementView({ el }: { el: SceneElement }) {
+  const angle = el.type === 'line' || el.type === 'arrow' || el.type === 'freedraw' ? 0 : (el.angle ?? 0);
+  if (!angle) return <Plain el={el} />;
+  const degrees = (angle * 180) / Math.PI;
+  return (
+    <g transform={`rotate(${degrees} ${el.x + el.width / 2} ${el.y + el.height / 2})`}>
+      <Plain el={el} />
+    </g>
+  );
+});
+
+function Plain({ el }: { el: SceneElement }) {
   const opacity = el.opacity / 100;
   switch (el.type) {
     case 'freedraw':
@@ -75,4 +86,4 @@ export const ElementView = memo(function ElementView({ el }: { el: SceneElement 
         </g>
       );
   }
-});
+}

@@ -120,3 +120,6 @@ kbd { font: 11px ui-monospace, monospace; background: var(--accent-soft); border
   .toolbar { top: 60px; max-width: calc(100vw - 24px); }
   .shortcuts { grid-template-columns: 1fr; }
 }
+
+.rotate-stem { stroke: var(--accent); }
+.handle.rotate { cursor: grab; }

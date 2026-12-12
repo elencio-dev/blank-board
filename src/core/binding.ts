@@ -1,3 +1,4 @@
+import { rotatePoint } from './angle';
 import { isLinear } from './elements';
 import { getBounds } from './geometry';
 import type { Binding, Bounds, LinearElement, Point, SceneElement, Side } from './types';
@@ -19,19 +20,48 @@ export function axisOf(side: Side): Axis {
   return side === 'left' || side === 'right' ? 'h' : 'v';
 }
 
-/** The middle of one side of the element's box. */
+function angleOf(el: SceneElement): number {
+  return isLinear(el) ? 0 : (el.angle ?? 0);
+}
+
+function centerOf(b: Bounds): Point {
+  return [b.x + b.width / 2, b.y + b.height / 2];
+}
+
+/** The middle of one side of the element's box, where that side really is on the board. */
 export function sidePoint(el: SceneElement, side: Side): Point {
   const b = getBounds(el);
+  let p: Point;
   switch (side) {
     case 'top':
-      return [b.x + b.width / 2, b.y];
+      p = [b.x + b.width / 2, b.y];
+      break;
     case 'bottom':
-      return [b.x + b.width / 2, b.y + b.height];
+      p = [b.x + b.width / 2, b.y + b.height];
+      break;
     case 'left':
-      return [b.x, b.y + b.height / 2];
+      p = [b.x, b.y + b.height / 2];
+      break;
     case 'right':
-      return [b.x + b.width, b.y + b.height / 2];
+      p = [b.x + b.width, b.y + b.height / 2];
+      break;
   }
+  return rotatePoint(p, centerOf(b), angleOf(el));
+}
+
+const SIDES: Side[] = ['top', 'right', 'bottom', 'left'];
+
+/** The side as seen on the board: a shape turned a quarter turn has its right side at the bottom. */
+export function worldSide(el: SceneElement, side: Side): Side {
+  const quarters = Math.round(angleOf(el) / (Math.PI / 2));
+  return SIDES[(((SIDES.indexOf(side) + quarters) % 4) + 4) % 4]!;
+}
+
+/** `worldSide` for a binding, or undefined when there is none. */
+export function sideFor(elements: readonly SceneElement[], binding: Binding | null | undefined): Side | undefined {
+  if (!binding) return undefined;
+  const el = elements.find((x) => x.id === binding.elementId);
+  return el ? worldSide(el, binding.side) : undefined;
 }
 
 function nearestSide(b: Bounds, p: Point): Side {
@@ -50,8 +80,10 @@ export function findBinding(elements: readonly SceneElement[], p: Point, margin:
     const el = elements[i]!;
     if (!isBindable(el)) continue;
     const b = getBounds(el);
-    if (p[0] >= b.x - margin && p[0] <= b.x + b.width + margin && p[1] >= b.y - margin && p[1] <= b.y + b.height + margin) {
-      return { elementId: el.id, side: nearestSide(b, p) };
+    // Look in the shape's own frame, so a turned shape attaches to the side you can see.
+    const q = rotatePoint(p, centerOf(b), -angleOf(el));
+    if (q[0] >= b.x - margin && q[0] <= b.x + b.width + margin && q[1] >= b.y - margin && q[1] <= b.y + b.height + margin) {
+      return { elementId: el.id, side: nearestSide(b, q) };
     }
   }
   return null;
@@ -111,7 +143,7 @@ export function reconcileBindings(elements: readonly SceneElement[]): readonly S
     const last = el.points[el.points.length - 1]!;
     const start: Point = startBinding ? sidePoint(byId.get(startBinding.elementId)!, startBinding.side) : [el.x + first[0], el.y + first[1]];
     const end: Point = endBinding ? sidePoint(byId.get(endBinding.elementId)!, endBinding.side) : [el.x + last[0], el.y + last[1]];
-    const routed = routeArrow(el, start, end, { startSide: startBinding?.side, endSide: endBinding?.side });
+    const routed = routeArrow(el, start, end, { startSide: sideFor(elements, startBinding), endSide: sideFor(elements, endBinding) });
     const same =
       routed.x === el.x && routed.y === el.y && samePoints(routed.points, el.points) && sameBinding(startBinding, el.startBinding) && sameBinding(endBinding, el.endBinding);
     if (same) return el;

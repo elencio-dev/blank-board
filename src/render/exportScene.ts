@@ -1,6 +1,7 @@
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { getBounds, unionBounds } from '../core/geometry';
+import { unionBounds } from '../core/geometry';
+import { getAABB } from '../core/rotation';
 import type { SceneElement } from '../core/types';
 import { ElementView } from './ElementView';
 
@@ -18,7 +19,7 @@ export interface ExportedSvg {
 
 /** The whole board (or the given elements) as a standalone SVG string. */
 export function sceneToSvg(elements: readonly SceneElement[], options: ExportOptions = { background: true, padding: 24 }): ExportedSvg {
-  const box = elements.length ? unionBounds(elements.map(getBounds)) : { x: 0, y: 0, width: 100, height: 100 };
+  const box = elements.length ? unionBounds(elements.map(getAABB)) : { x: 0, y: 0, width: 100, height: 100 };
   const pad = options.padding;
   const x = box.x - pad;
   const y = box.y - pad;

@@ -69,6 +69,10 @@ export function handleShortcut(e: KeyboardEvent, store: EditorStore, actions: Sh
     return false;
   }
 
+  if (e.altKey && e.code === 'KeyR') {
+    store.rotateSelected(Math.PI / 2);
+    return true;
+  }
   if (e.altKey) return false;
   const step = e.shiftKey ? 10 : 1;
   switch (e.key) {

@@ -38,6 +38,8 @@ interface Common {
   opacity: number;
   /** Keeps the hand-drawn wobble stable between renders. */
   seed: number;
+  /** Clockwise rotation in radians around the centre of the box. Absent means 0. */
+  angle?: number;
 }
 
 export interface ShapeElement extends Common {

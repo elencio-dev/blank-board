@@ -1,3 +1,4 @@
+import { rotatePoint } from './angle';
 import { isLinear } from './elements';
 import type { Bounds, HandleName, Point, SceneElement } from './types';
 
@@ -73,7 +74,9 @@ export function diamondVertices(b: Bounds): Point[] {
 }
 
 /** Is the scene point `p` on the element? `tolerance` is in scene units. */
-export function hitTest(el: SceneElement, p: Point, tolerance: number): boolean {
+export function hitTest(el: SceneElement, point: Point, tolerance: number): boolean {
+  // A rotated element is tested in its own frame: turn the pointer back by the same angle.
+  const p = !isLinear(el) && el.angle ? rotatePoint(point, [el.x + el.width / 2, el.y + el.height / 2], -el.angle) : point;
   const filled = el.backgroundColor !== 'transparent';
   const pad = tolerance + el.strokeWidth / 2;
   switch (el.type) {

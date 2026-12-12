@@ -288,3 +288,20 @@ describe('arrows that stick', () => {
     expect(arrow).toMatchObject({ endBinding: { side: 'left' } });
   });
 });
+
+describe('rotation in the interface', () => {
+  it('rotates the selection by 90° with the button and with Alt+R, and draws it turned', async () => {
+    const store = renderApp();
+    store.setTool('rectangle');
+    const canvas = screen.getByTestId('canvas');
+    fireEvent.pointerDown(canvas, { clientX: 100, clientY: 100, button: 0 });
+    fireEvent.pointerMove(canvas, { clientX: 200, clientY: 140 });
+    fireEvent.pointerUp(canvas, { clientX: 200, clientY: 140 });
+    await userEvent.click(screen.getByRole('button', { name: 'Girar 90°' }));
+    expect(store.getState().elements[0]!.angle).toBeCloseTo(Math.PI / 2, 5);
+    expect(canvas.querySelector('g[transform^="rotate(90"]')).not.toBeNull();
+    expect(canvas.querySelector('.handle.rotate')).not.toBeNull();
+    await userEvent.keyboard('{Alt>}r{/Alt}');
+    expect(store.getState().elements[0]!.angle).toBeCloseTo(Math.PI, 5);
+  });
+});

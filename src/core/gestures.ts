@@ -1,5 +1,7 @@
-import { BIND_MARGIN_PX, axisOf, canBind, findBinding, routeArrow, detachMoved, sidePoint } from './binding';
+import { rotatePoint } from './angle';
+import { BIND_MARGIN_PX, canBind, detachMoved, findBinding, routeArrow, sideFor, sidePoint } from './binding';
 import { createElement, isLinear } from './elements';
+import { ROTATE_HANDLE_PX, angleOf, boundsCenter, getAABB, normalizeAngle, rotateHandlePosition } from './rotation';
 import {
   applyBounds,
   bendHandlePosition,
@@ -35,6 +37,7 @@ type Gesture =
   | { kind: 'marquee'; start: Point; additive: boolean; base: readonly string[] }
   | { kind: 'pan'; last: Point }
   | { kind: 'place'; editor: 'text' | 'formula'; at: Point }
+  | { kind: 'rotate'; id: string; center: Point; before: readonly SceneElement[] }
   | { kind: 'bend'; id: string; before: readonly SceneElement[] }
   | { kind: 'erase'; before: readonly SceneElement[]; last: Point };
 
@@ -88,8 +91,19 @@ export class Gestures {
     if (selected.length !== 1) return null;
     const el = selected[0]!;
     if (el.type === 'arrow' || el.type === 'line') return null; // those have end-point handles instead
-    const handle = hitHandle(getBounds(el), p, HANDLE_PX / this.zoom);
+    const b = getBounds(el);
+    // The handles turn with the element, so look for the pointer in the element's own frame.
+    const local = rotatePoint(p, boundsCenter(b), -angleOf(el));
+    const handle = hitHandle(b, local, HANDLE_PX / this.zoom);
     return handle ? { el, handle } : null;
+  }
+
+  /** The turn handle above the selected shape, text or formula. */
+  private rotateHandleHit(p: Point): SceneElement | null {
+    const selected = this.store.getSelected();
+    if (selected.length !== 1 || isLinear(selected[0]!)) return null;
+    const [hx, hy] = rotateHandlePosition(selected[0]!, ROTATE_HANDLE_PX / this.zoom);
+    return Math.hypot(p[0] - hx, p[1] - hy) <= HANDLE_PX / this.zoom ? selected[0]! : null;
   }
 
   down(e: PointerInfo): void {
@@ -135,6 +149,11 @@ export class Gestures {
     const endpoint = this.endpointHit(e.scene);
     if (endpoint) {
       this.gesture = { kind: 'endpoint', id: endpoint.el.id, which: endpoint.which, before: state.elements };
+      return;
+    }
+    const turn = this.rotateHandleHit(e.scene);
+    if (turn) {
+      this.gesture = { kind: 'rotate', id: turn.id, center: boundsCenter(getBounds(turn)), before: state.elements };
       return;
     }
     const bend = this.bendHandleHit(e.scene);
@@ -184,6 +203,8 @@ export class Gestures {
         return this.moveSelection(g, e.scene);
       case 'resize':
         return this.resizeSelection(g, e);
+      case 'rotate':
+        return this.rotateTo(g, e);
       case 'bend':
         return this.moveBend(g, e.scene);
       case 'endpoint':
@@ -216,7 +237,7 @@ export class Gestures {
       if (e.shift && !endBinding && !current.elbow) p = snapAngle(g.start, p);
       const end: Point = endBinding && target ? sidePoint(target, endBinding.side) : p;
       this.store.setBindHover(endBinding?.elementId ?? null);
-      next = { ...routeArrow(current, g.start, end, { startSide: g.startBinding?.side, endSide: endBinding?.side }), startBinding: g.startBinding, endBinding };
+      next = { ...routeArrow(current, g.start, end, { startSide: sideFor(state.elements, g.startBinding), endSide: sideFor(state.elements, endBinding) }), startBinding: g.startBinding, endBinding };
     } else if (isLinear(current)) {
       const dx = p[0] - g.start[0];
       const dy = p[1] - g.start[1];
@@ -245,8 +266,8 @@ export class Gestures {
     const bend = ((horizontal ? p[0] - el.x : p[1] - el.y) / span);
     const first = el.points[0]!;
     const routed = routeArrow({ ...el, bend }, [el.x + first[0], el.y + first[1]], [el.x + end[0], el.y + end[1]], {
-      startSide: el.startBinding?.side,
-      endSide: el.endBinding?.side,
+      startSide: sideFor(list, el.startBinding),
+      endSide: sideFor(list, el.endBinding),
     });
     this.store.setElements(list.map((x) => (x.id === g.id ? routed : x)));
   }
@@ -264,11 +285,11 @@ export class Gestures {
     const moving: Point = binding && target ? sidePoint(target, binding.side) : p;
     this.store.setBindHover(binding?.elementId ?? null);
     const fixedBinding = g.which === 'end' ? el.startBinding : el.endBinding;
-    const fixedSide = fixedBinding?.side;
+    const fixedSide = sideFor(list, fixedBinding);
     const routed =
       g.which === 'end'
-        ? routeArrow(el, fixed, moving, { startSide: fixedSide, endSide: binding?.side })
-        : routeArrow(el, moving, fixed, { startSide: binding?.side, endSide: fixedSide });
+        ? routeArrow(el, fixed, moving, { startSide: fixedSide, endSide: sideFor(list, binding) })
+        : routeArrow(el, moving, fixed, { startSide: sideFor(list, binding), endSide: fixedSide });
     const next =
       el.type === 'arrow'
         ? g.which === 'end'
@@ -290,9 +311,22 @@ export class Gestures {
     g.moved = true;
   }
 
+  private rotateTo(g: Extract<Gesture, { kind: 'rotate' }>, e: PointerInfo): void {
+    // The handle sits straight above the centre, so "up" is angle 0.
+    let angle = Math.atan2(e.scene[1] - g.center[1], e.scene[0] - g.center[0]) + Math.PI / 2;
+    if (e.shift) angle = Math.round(angle / SNAP) * SNAP;
+    const next = normalizeAngle(angle);
+    this.store.setElements(this.store.getState().elements.map((el) => (el.id === g.id && !isLinear(el) ? { ...el, angle: next } : el)));
+  }
+
   private resizeSelection(g: Extract<Gesture, { kind: 'resize' }>, e: PointerInfo): void {
     const keepRatio = e.shift || g.original.type === 'text' || g.original.type === 'formula';
-    const target = resizeBounds(g.bounds, g.handle, e.scene, keepRatio);
+    const angle = angleOf(g.original);
+    const center = boundsCenter(g.bounds);
+    // Resize in the element's own frame, then move the box so the side that was not dragged stays put.
+    const local = resizeBounds(g.bounds, g.handle, rotatePoint(e.scene, center, -angle), keepRatio);
+    const [cx, cy] = rotatePoint(boundsCenter(local), center, angle);
+    const target = { x: cx - local.width / 2, y: cy - local.height / 2, width: local.width, height: local.height };
     const resized = applyBounds(g.original, target);
     this.store.setElements(this.store.getState().elements.map((el) => (el.id === g.id ? resized : el)));
   }
@@ -302,7 +336,7 @@ export class Gestures {
     this.store.setMarquee(box);
     const inside = this.store
       .getState()
-      .elements.filter((el) => containsBounds(box, getBounds(el)))
+      .elements.filter((el) => containsBounds(box, getAABB(el)))
       .map((el) => el.id);
     this.store.select(g.additive ? [...new Set([...g.base, ...inside])] : inside);
   }
@@ -337,6 +371,7 @@ export class Gestures {
         if (g.moved) this.store.commit(g.before);
         return;
       case 'resize':
+      case 'rotate':
       case 'bend':
       case 'erase':
         this.store.commit(g.before);
@@ -384,7 +419,7 @@ export class Gestures {
 
   selectionBounds(): Bounds | null {
     const selected = this.store.getSelected();
-    return selected.length === 0 ? null : unionBounds(selected.map(getBounds));
+    return selected.length === 0 ? null : unionBounds(selected.map(getAABB));
   }
 }
 

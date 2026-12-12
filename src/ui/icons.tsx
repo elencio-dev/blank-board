@@ -18,6 +18,7 @@ const PATHS: Record<string, string> = {
   menu: 'M4 7h16M4 12h16M4 17h16',
   trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
   copy: 'M9 9h10v11H9z M5 15V4h10',
+  rotate: 'M19 8a8 8 0 10.5 6 M19 3v5h-5',
   front: 'M8 8h12v12H8z M4 4h8v4',
   back: 'M4 4h12v12H4z M12 20h8v-4',
   plus: 'M12 5v14M5 12h14',

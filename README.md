@@ -25,6 +25,10 @@ Requer Node 20 ou mais novo.
 
 Cada ferramenta mostra a sua tecla no próprio botão (V, H, R, D, O, A, L, P, T, F, E), e as ações da seleção listam os seus atalhos. Tecle `?` para ver todos.
 
+## Rotação
+
+Formas, textos e fórmulas têm uma bolinha acima da seleção: arraste para girar (com `Shift` o giro vai de 15° em 15°). O botão **Girar 90°** (`Alt+R`) gira a seleção, e vários itens giram juntos em volta do centro do grupo. Redimensionar um item girado estica ao longo dos lados dele, e as setas coladas seguem o lado que você vê.
+
 ## Setas que grudam
 
 As pontas de uma seta (reta ou em ângulo) grudam no meio de um lado de qualquer forma, texto ou fórmula: comece ou termine a seta perto da forma, e ela se destaca e encaixa. Ao mover, redimensionar ou usar as setas do teclado na forma, a seta acompanha (e a seta em ângulo refaz o trajeto). Arraste a bolinha de uma ponta para reencaixar em outra forma ou soltar. Mover só a seta a solta; copiar a seta junto com as formas mantém o vínculo nas cópias; apagar a forma deixa a seta onde estava.
@@ -43,4 +47,4 @@ A renderização usa o MathJax (SVG, sem fontes externas), copiado de `node_modu
 
 ## Limites conhecidos
 
-Sem rotação de elementos, sem colaboração em tempo real e sem rotas de seta com mais de uma dobra.
+Sem rotação de linhas, setas e desenhos livres (só o botão Girar 90°, que muda os pontos), sem colaboração em tempo real e sem rotas de seta com mais de uma dobra.
