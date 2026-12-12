@@ -25,6 +25,10 @@ Requer Node 20 ou mais novo.
 
 Cada ferramenta mostra a sua tecla no próprio botão (V, H, R, D, O, A, L, P, T, F, E), e as ações da seleção listam os seus atalhos. Tecle `?` para ver todos.
 
+## Setas que grudam
+
+As pontas de uma seta (reta ou em ângulo) grudam no meio de um lado de qualquer forma, texto ou fórmula: comece ou termine a seta perto da forma, e ela se destaca e encaixa. Ao mover, redimensionar ou usar as setas do teclado na forma, a seta acompanha (e a seta em ângulo refaz o trajeto). Arraste a bolinha de uma ponta para reencaixar em outra forma ou soltar. Mover só a seta a solta; copiar a seta junto com as formas mantém o vínculo nas cópias; apagar a forma deixa a seta onde estava.
+
 ## Fórmulas
 
 Com a ferramenta **Fórmula** (tecla `F`), clique no quadro e escreva em LaTeX. O diálogo mostra a pré-visualização na hora e tem atalhos em quatro grupos: Básico (fração, raiz, somatório, integral, matriz…), **Lógica** (XOR, AND, OR, NOT, NAND, NOR, XNOR, implicação…), Conjuntos e Símbolos. Ele e avisa quando a fórmula não é válida. Dê duplo clique numa fórmula para editá-la. Ela se comporta como qualquer elemento: muda de cor, de tamanho, move, duplica e vai para o PNG e o SVG.
@@ -39,4 +43,4 @@ A renderização usa o MathJax (SVG, sem fontes externas), copiado de `node_modu
 
 ## Limites conhecidos
 
-Sem rotação de elementos, sem colaboração em tempo real e sem setas que "grudam" nas formas.
+Sem rotação de elementos, sem colaboração em tempo real e sem rotas de seta com mais de uma dobra.

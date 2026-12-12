@@ -1,7 +1,8 @@
+import { reconcileBindings, detachMoved } from './binding';
 import { INITIAL_CAMERA, panBy, zoomAt } from './camera';
 import { DEFAULT_STYLE, createElement, hasFont, newId, randomSeed } from './elements';
 import { emptyHistory, record, redo as redoHistory, undo as undoHistory, type History } from './history';
-import type { Bounds, Camera, Point, SceneElement, Style, Tool } from './types';
+import type { Binding, Bounds, Camera, Point, SceneElement, Style, Tool } from './types';
 
 export type Editing =
   | { kind: 'text'; id: string | null; x: number; y: number; text: string }
@@ -17,6 +18,8 @@ export interface EditorState {
   history: History;
   editing: Editing | null;
   marquee: Bounds | null;
+  /** The shape an arrow end would attach to right now (highlighted while drawing). */
+  bindHover: string | null;
   theme: 'light' | 'dark';
   grid: boolean;
 }
@@ -47,6 +50,7 @@ export class EditorStore {
       history: emptyHistory(),
       editing: null,
       marquee: null,
+      bindHover: null,
       theme: 'light',
       grid: false,
       ...initial,
@@ -61,7 +65,9 @@ export class EditorStore {
   };
 
   private set(patch: Partial<EditorState>): void {
-    this.state = { ...this.state, ...patch };
+    // Arrows always agree with the shapes they are attached to, whatever changed them.
+    const fixed = patch.elements ? { ...patch, elements: reconcileBindings(patch.elements) } : patch;
+    this.state = { ...this.state, ...fixed };
     this.listeners.forEach((l) => l());
   }
 
@@ -97,6 +103,10 @@ export class EditorStore {
 
   setMarquee(marquee: Bounds | null): void {
     this.set({ marquee });
+  }
+
+  setBindHover(id: string | null): void {
+    if (this.state.bindHover !== id) this.set({ bindHover: id });
   }
 
   // ----- selection -----
@@ -188,12 +198,20 @@ export class EditorStore {
   }
 
   private cloneForInsert(source: readonly SceneElement[], offset: number): SceneElement[] {
-    return source.map((e) => ({ ...e, id: newId(), seed: randomSeed(), x: e.x + offset, y: e.y + offset }));
+    const ids = new Map(source.map((e) => [e.id, newId()]));
+    // A copied arrow stays attached only to shapes that were copied with it.
+    const remap = (b: Binding | null | undefined): Binding | null => (b && ids.has(b.elementId) ? { ...b, elementId: ids.get(b.elementId)! } : null);
+    return source.map((e) => {
+      const copy = { ...e, id: ids.get(e.id)!, seed: randomSeed(), x: e.x + offset, y: e.y + offset };
+      return copy.type === 'arrow' ? { ...copy, startBinding: remap(e.type === 'arrow' ? e.startBinding : null), endBinding: remap(e.type === 'arrow' ? e.endBinding : null) } : copy;
+    });
   }
 
   nudge(dx: number, dy: number): void {
     if (this.state.selectedIds.length === 0) return;
-    this.update(this.state.selectedIds, (e) => ({ ...e, x: e.x + dx, y: e.y + dy }));
+    const ids = new Set(this.state.selectedIds);
+    const moved = this.state.elements.map((e) => (ids.has(e.id) ? { ...e, x: e.x + dx, y: e.y + dy } : e));
+    this.change(detachMoved(moved, ids));
   }
 
   reorder(where: 'front' | 'back' | 'forward' | 'backward'): void {

@@ -107,13 +107,6 @@ export function hitTest(el: SceneElement, p: Point, tolerance: number): boolean 
   }
 }
 
-/** Right-angle route from (0,0) to (dx,dy): across, turn, continue. */
-export function elbowPoints(dx: number, dy: number): Point[] {
-  if (dx === 0 || dy === 0) return [[0, 0], [dx, dy]];
-  if (Math.abs(dx) >= Math.abs(dy)) return [[0, 0], [dx / 2, 0], [dx / 2, dy], [dx, dy]];
-  return [[0, 0], [0, dy / 2], [dx, dy / 2], [dx, dy]];
-}
-
 /** Does this elbow arrow start by going sideways (otherwise it starts vertically)? */
 export function elbowStartsHorizontal(el: { points: readonly Point[] }): boolean {
   return el.points[0]![1] === el.points[1]![1];

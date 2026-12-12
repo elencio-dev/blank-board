@@ -14,6 +14,14 @@ export type Tool =
   | 'formula'
   | 'eraser';
 
+export type Side = 'top' | 'right' | 'bottom' | 'left';
+
+/** An arrow end stuck to the middle of one side of another element. */
+export interface Binding {
+  elementId: string;
+  side: Side;
+}
+
 export type Roughness = 0 | 1 | 2;
 
 interface Common {
@@ -42,6 +50,11 @@ export interface LinearElement extends Common {
   points: Point[];
   /** An arrow whose segments are all horizontal or vertical (right-angle turns). */
   elbow?: boolean;
+  /** Where the middle segment of an elbow arrow sits between start (0) and end (1). */
+  bend?: number;
+  /** Arrows only: the shapes the ends are attached to. They follow when the shapes move. */
+  startBinding?: Binding | null;
+  endBinding?: Binding | null;
 }
 
 export interface TextElement extends Common {

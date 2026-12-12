@@ -1,8 +1,8 @@
+import { BIND_MARGIN_PX, axisOf, canBind, findBinding, routeArrow, detachMoved, sidePoint } from './binding';
 import { createElement, isLinear } from './elements';
 import {
   applyBounds,
   bendHandlePosition,
-  elbowPoints,
   elbowStartsHorizontal,
   containsBounds,
   getBounds,
@@ -13,7 +13,7 @@ import {
   unionBounds,
 } from './geometry';
 import type { EditorStore } from './store';
-import type { Bounds, HandleName, Point, SceneElement } from './types';
+import type { Binding, Bounds, HandleName, LinearElement, Point, SceneElement } from './types';
 
 export interface PointerInfo {
   /** Position in scene coordinates. */
@@ -28,7 +28,8 @@ export interface PointerInfo {
 }
 
 type Gesture =
-  | { kind: 'draw'; id: string; start: Point; before: readonly SceneElement[] }
+  | { kind: 'draw'; id: string; start: Point; startBinding: Binding | null; before: readonly SceneElement[] }
+  | { kind: 'endpoint'; id: string; which: 'start' | 'end'; before: readonly SceneElement[] }
   | { kind: 'move'; before: readonly SceneElement[]; last: Point; moved: boolean }
   | { kind: 'resize'; id: string; handle: HandleName; original: SceneElement; bounds: Bounds; before: readonly SceneElement[] }
   | { kind: 'marquee'; start: Point; additive: boolean; base: readonly string[] }
@@ -61,6 +62,19 @@ export class Gestures {
     return undefined;
   }
 
+  /** The start or end point of the selected arrow or line, if the pointer is on it. */
+  private endpointHit(p: Point): { el: LinearElement; which: 'start' | 'end' } | null {
+    const selected = this.store.getSelected();
+    const el = selected.length === 1 ? selected[0]! : null;
+    if (!el || (el.type !== 'arrow' && el.type !== 'line')) return null;
+    const radius = HANDLE_PX / this.zoom;
+    const first = el.points[0]!;
+    const last = el.points[el.points.length - 1]!;
+    if (Math.hypot(p[0] - (el.x + last[0]), p[1] - (el.y + last[1])) <= radius) return { el, which: 'end' };
+    if (Math.hypot(p[0] - (el.x + first[0]), p[1] - (el.y + first[1])) <= radius) return { el, which: 'start' };
+    return null;
+  }
+
   private bendHandleHit(p: Point): SceneElement | null {
     const selected = this.store.getSelected();
     if (selected.length !== 1) return null;
@@ -73,6 +87,7 @@ export class Gestures {
     const selected = this.store.getSelected();
     if (selected.length !== 1) return null;
     const el = selected[0]!;
+    if (el.type === 'arrow' || el.type === 'line') return null; // those have end-point handles instead
     const handle = hitHandle(getBounds(el), p, HANDLE_PX / this.zoom);
     return handle ? { el, handle } : null;
   }
@@ -102,15 +117,26 @@ export class Gestures {
 
   private startDrawing(e: PointerInfo): void {
     const { tool, style, elements } = this.store.getState();
-    const made = createElement(tool === 'elbow' ? 'arrow' : (tool as SceneElement['type']), e.scene[0], e.scene[1], style);
-    const el = tool === 'elbow' && isLinear(made) ? { ...made, elbow: true } : made;
+    const arrowTool = tool === 'arrow' || tool === 'elbow';
+    // An arrow that starts on a shape sticks to it, from the middle of the nearest side.
+    const startBinding = arrowTool ? findBinding(elements, e.scene, BIND_MARGIN_PX / this.zoom) : null;
+    const start: Point = startBinding ? sidePoint(elements.find((x) => x.id === startBinding.elementId)!, startBinding.side) : e.scene;
+    const made = createElement(tool === 'elbow' ? 'arrow' : (tool as SceneElement['type']), start[0], start[1], style);
+    let el: SceneElement = tool === 'elbow' && isLinear(made) ? { ...made, elbow: true } : made;
+    if (el.type === 'arrow') el = { ...el, startBinding };
     this.store.setElements([...elements, el]);
     this.store.select([]);
-    this.gesture = { kind: 'draw', id: el.id, start: e.scene, before: elements };
+    this.store.setBindHover(startBinding?.elementId ?? null);
+    this.gesture = { kind: 'draw', id: el.id, start, startBinding, before: elements };
   }
 
   private startSelect(e: PointerInfo): void {
     const state = this.store.getState();
+    const endpoint = this.endpointHit(e.scene);
+    if (endpoint) {
+      this.gesture = { kind: 'endpoint', id: endpoint.el.id, which: endpoint.which, before: state.elements };
+      return;
+    }
     const bend = this.bendHandleHit(e.scene);
     if (bend) {
       this.gesture = { kind: 'bend', id: bend.id, before: state.elements };
@@ -160,6 +186,8 @@ export class Gestures {
         return this.resizeSelection(g, e);
       case 'bend':
         return this.moveBend(g, e.scene);
+      case 'endpoint':
+        return this.moveEndpoint(g, e.scene);
       case 'marquee':
         return this.updateMarquee(g, e.scene);
       case 'erase':
@@ -182,11 +210,18 @@ export class Gestures {
       const last = current.points[current.points.length - 1]!;
       if (Math.hypot(point[0] - last[0], point[1] - last[1]) < 1 / this.zoom) return;
       next = { ...current, points: [...current.points, point] };
+    } else if (current.type === 'arrow') {
+      const endBinding = findBinding(state.elements.filter((x) => x.id !== g.startBinding?.elementId), p, BIND_MARGIN_PX / this.zoom);
+      const target = endBinding ? state.elements.find((x) => x.id === endBinding.elementId) : undefined;
+      if (e.shift && !endBinding && !current.elbow) p = snapAngle(g.start, p);
+      const end: Point = endBinding && target ? sidePoint(target, endBinding.side) : p;
+      this.store.setBindHover(endBinding?.elementId ?? null);
+      next = { ...routeArrow(current, g.start, end, { startSide: g.startBinding?.side, endSide: endBinding?.side }), startBinding: g.startBinding, endBinding };
     } else if (isLinear(current)) {
-      if (e.shift && !current.elbow) p = snapAngle(g.start, p);
       const dx = p[0] - g.start[0];
       const dy = p[1] - g.start[1];
-      next = { ...current, points: current.elbow ? elbowPoints(dx, dy) : [[0, 0], [dx, dy]], width: Math.abs(p[0] - g.start[0]), height: Math.abs(p[1] - g.start[1]) };
+      if (e.shift) p = snapAngle(g.start, p);
+      next = { ...current, points: [[0, 0], [p[0] - g.start[0], p[1] - g.start[1]]], width: Math.abs(dx), height: Math.abs(dy) };
     } else {
       let box = rectFromPoints(g.start, p);
       if (e.shift) {
@@ -198,16 +233,49 @@ export class Gestures {
     this.store.setElements(state.elements.map((el) => (el.id === g.id ? next : el)));
   }
 
-  /** Slides the middle segment of an elbow arrow sideways (or up and down). */
+  /** Slides the middle segment of an elbow arrow; the position is kept as a ratio so it survives re-routing. */
   private moveBend(g: Extract<Gesture, { kind: 'bend' }>, p: Point): void {
     const list = this.store.getState().elements;
     const el = list.find((x) => x.id === g.id);
-    if (!el || !isLinear(el) || el.points.length !== 4) return;
-    const [a, b, c, d] = el.points as [Point, Point, Point, Point];
-    const points: Point[] = elbowStartsHorizontal(el)
-      ? [a, [p[0] - el.x, b[1]], [p[0] - el.x, c[1]], d]
-      : [a, [b[0], p[1] - el.y], [c[0], p[1] - el.y], d];
-    this.store.setElements(list.map((x) => (x.id === g.id ? { ...el, points } : x)));
+    if (!el || el.type !== 'arrow' || el.points.length !== 4) return;
+    const end = el.points[3]!;
+    const horizontal = elbowStartsHorizontal(el);
+    const span = horizontal ? end[0] : end[1];
+    if (span === 0) return;
+    const bend = ((horizontal ? p[0] - el.x : p[1] - el.y) / span);
+    const first = el.points[0]!;
+    const routed = routeArrow({ ...el, bend }, [el.x + first[0], el.y + first[1]], [el.x + end[0], el.y + end[1]], {
+      startSide: el.startBinding?.side,
+      endSide: el.endBinding?.side,
+    });
+    this.store.setElements(list.map((x) => (x.id === g.id ? routed : x)));
+  }
+
+  /** Drags one end of an arrow or line; an arrow end near a shape attaches to it, away from shapes it comes loose. */
+  private moveEndpoint(g: Extract<Gesture, { kind: 'endpoint' }>, p: Point): void {
+    const list = this.store.getState().elements;
+    const el = list.find((x) => x.id === g.id);
+    if (!el || (el.type !== 'arrow' && el.type !== 'line')) return;
+    const first = el.points[0]!;
+    const last = el.points[el.points.length - 1]!;
+    const fixed: Point = g.which === 'end' ? [el.x + first[0], el.y + first[1]] : [el.x + last[0], el.y + last[1]];
+    const binding = canBind(el) ? findBinding(list.filter((x) => x.id !== g.id), p, BIND_MARGIN_PX / this.zoom) : null;
+    const target = binding ? list.find((x) => x.id === binding.elementId) : undefined;
+    const moving: Point = binding && target ? sidePoint(target, binding.side) : p;
+    this.store.setBindHover(binding?.elementId ?? null);
+    const fixedBinding = g.which === 'end' ? el.startBinding : el.endBinding;
+    const fixedSide = fixedBinding?.side;
+    const routed =
+      g.which === 'end'
+        ? routeArrow(el, fixed, moving, { startSide: fixedSide, endSide: binding?.side })
+        : routeArrow(el, moving, fixed, { startSide: binding?.side, endSide: fixedSide });
+    const next =
+      el.type === 'arrow'
+        ? g.which === 'end'
+          ? { ...routed, startBinding: el.startBinding ?? null, endBinding: binding }
+          : { ...routed, startBinding: binding, endBinding: el.endBinding ?? null }
+        : routed;
+    this.store.setElements(list.map((x) => (x.id === g.id ? next : x)));
   }
 
   private moveSelection(g: Extract<Gesture, { kind: 'move' }>, p: Point): void {
@@ -215,7 +283,9 @@ export class Gestures {
     const dy = p[1] - g.last[1];
     if (dx === 0 && dy === 0) return;
     const ids = new Set(this.store.getState().selectedIds);
-    this.store.setElements(this.store.getState().elements.map((el) => (ids.has(el.id) ? { ...el, x: el.x + dx, y: el.y + dy } : el)));
+    const moved = this.store.getState().elements.map((el) => (ids.has(el.id) ? { ...el, x: el.x + dx, y: el.y + dy } : el));
+    // An arrow dragged without its shapes comes loose from them.
+    this.store.setElements(detachMoved(moved, ids));
     g.last = p;
     g.moved = true;
   }
@@ -271,6 +341,10 @@ export class Gestures {
       case 'erase':
         this.store.commit(g.before);
         return;
+      case 'endpoint':
+        this.store.setBindHover(null);
+        this.store.commit(g.before);
+        return;
       case 'marquee':
         this.store.setMarquee(null);
         return;
@@ -281,6 +355,7 @@ export class Gestures {
   }
 
   private finishDrawing(g: Extract<Gesture, { kind: 'draw' }>): void {
+    this.store.setBindHover(null);
     const state = this.store.getState();
     const el = state.elements.find((x) => x.id === g.id);
     const big = el ? this.bigEnough(el) : false;

@@ -35,6 +35,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .canvas[data-theme='dark'] { filter: invert(93%) hue-rotate(180deg); }
 .selection-box { fill: none; stroke: var(--accent); }
 .handle { fill: #fff; stroke: var(--accent); }
+.bind-hover { fill: rgba(105, 101, 219, 0.08); stroke: var(--accent); stroke-dasharray: 6 4; }
 .marquee { fill: rgba(105, 101, 219, 0.1); stroke: var(--accent); }
 
 .toolbar {

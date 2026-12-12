@@ -269,3 +269,22 @@ describe('elbow arrow tool', () => {
     expect(store.getState().elements[0]).toMatchObject({ type: 'arrow', elbow: true });
   });
 });
+
+describe('arrows that stick', () => {
+  it('shows which shape the arrow will attach to while you draw', async () => {
+    const store = renderApp();
+    store.setTool('rectangle');
+    const canvas = screen.getByTestId('canvas');
+    fireEvent.pointerDown(canvas, { clientX: 100, clientY: 100, button: 0 });
+    fireEvent.pointerMove(canvas, { clientX: 200, clientY: 180 });
+    fireEvent.pointerUp(canvas, { clientX: 200, clientY: 180 });
+    await userEvent.click(screen.getByRole('button', { name: 'Seta' }));
+    fireEvent.pointerDown(canvas, { clientX: 20, clientY: 140, button: 0 });
+    fireEvent.pointerMove(canvas, { clientX: 95, clientY: 140 });
+    expect(canvas.querySelector('.bind-hover')).not.toBeNull();
+    fireEvent.pointerUp(canvas, { clientX: 95, clientY: 140 });
+    expect(canvas.querySelector('.bind-hover')).toBeNull();
+    const arrow = store.getState().elements.find((e) => e.type === 'arrow');
+    expect(arrow).toMatchObject({ endBinding: { side: 'left' } });
+  });
+});
