@@ -1,6 +1,6 @@
-import { memo } from 'react';
-import type { SceneElement } from '../core/types';
-import { renderLatex } from './formula';
+import { memo, useSyncExternalStore } from 'react';
+import type { FormulaElement, SceneElement } from '../core/types';
+import { isMathReady, onMathReady, renderLatex } from './formula';
 import { elementPaths, freehandPath } from './shapes';
 import { FONT_FAMILY, LINE_HEIGHT } from './text';
 
@@ -51,32 +51,8 @@ function Plain({ el }: { el: SceneElement }) {
         </text>
       );
     }
-    case 'formula': {
-      const glyphs = renderLatex(el.latex);
-      if (!glyphs) {
-        return (
-          <g opacity={opacity}>
-            <rect x={el.x} y={el.y} width={el.width} height={el.height} fill="none" stroke={el.strokeColor} strokeDasharray="4 3" />
-            <text x={el.x + 4} y={el.y + el.height / 2} fontSize={14} fill={el.strokeColor} fontFamily="monospace">
-              {el.latex}
-            </text>
-          </g>
-        );
-      }
-      return (
-        <svg
-          x={el.x}
-          y={el.y}
-          width={el.width}
-          height={el.height}
-          viewBox={glyphs.viewBox.join(' ')}
-          overflow="visible"
-          opacity={opacity}
-          style={{ color: el.strokeColor }}
-          dangerouslySetInnerHTML={{ __html: glyphs.inner }}
-        />
-      );
-    }
+    case 'formula':
+      return <FormulaView el={el} />;
     default:
       return (
         <g opacity={opacity} strokeLinecap="round" strokeLinejoin="round">
@@ -86,4 +62,41 @@ function Plain({ el }: { el: SceneElement }) {
         </g>
       );
   }
+}
+
+/**
+ * A formula. It watches MathJax loading by itself: on a page reload the board is drawn before
+ * MathJax arrives, and the (memoized) element does not change when it does.
+ */
+function FormulaView({ el }: { el: FormulaElement }) {
+  const ready = useSyncExternalStore(onMathReady, isMathReady, isMathReady);
+  const opacity = el.opacity / 100;
+  const glyphs = ready ? renderLatex(el.latex) : null;
+  if (!glyphs) {
+    // Loading looks calm and grey; only a LaTeX that really does not render looks like an error.
+    const loading = !ready;
+    return (
+      <g opacity={opacity} data-formula-state={loading ? 'loading' : 'invalid'}>
+        <rect x={el.x} y={el.y} width={el.width} height={el.height} fill="none" stroke={loading ? '#9a9aa5' : el.strokeColor} strokeDasharray="4 3" />
+        {!loading && (
+          <text x={el.x + 4} y={el.y + el.height / 2} fontSize={14} fill={el.strokeColor} fontFamily="monospace">
+            {el.latex}
+          </text>
+        )}
+      </g>
+    );
+  }
+  return (
+    <svg
+      x={el.x}
+      y={el.y}
+      width={el.width}
+      height={el.height}
+      viewBox={glyphs.viewBox.join(' ')}
+      overflow="visible"
+      opacity={opacity}
+      style={{ color: el.strokeColor }}
+      dangerouslySetInnerHTML={{ __html: glyphs.inner }}
+    />
+  );
 }
