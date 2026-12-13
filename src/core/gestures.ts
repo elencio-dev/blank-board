@@ -399,6 +399,7 @@ export class Gestures {
       return;
     }
     this.store.commit(g.before);
+    if (state.toolLock) return; // keep drawing with the same tool
     this.store.setTool('select');
     this.store.select([el.id]);
   }

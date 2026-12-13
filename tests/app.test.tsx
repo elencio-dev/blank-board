@@ -253,15 +253,17 @@ describe('shortcuts are visible next to what they do', () => {
 describe('elbow arrow tool', () => {
   it('is in the toolbar with its key, and the C key selects it', async () => {
     const store = renderApp();
-    const button = screen.getByRole('button', { name: 'Seta em ângulo' });
-    expect(within(button).getByText('C')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Mais ferramentas' }));
+    expect(within(screen.getByRole('menuitem', { name: /Seta em ângulo/ })).getByText('C')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
     await userEvent.keyboard('c');
     expect(store.getState().tool).toBe('elbow');
   });
 
   it('draws a right-angle arrow with the mouse', async () => {
     const store = renderApp();
-    await userEvent.click(screen.getByRole('button', { name: 'Seta em ângulo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mais ferramentas' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /Seta em ângulo/ }));
     const canvas = screen.getByTestId('canvas');
     fireEvent.pointerDown(canvas, { clientX: 10, clientY: 10, button: 0 });
     fireEvent.pointerMove(canvas, { clientX: 110, clientY: 50 });
@@ -303,5 +305,61 @@ describe('rotation in the interface', () => {
     expect(canvas.querySelector('.handle.rotate')).not.toBeNull();
     await userEvent.keyboard('{Alt>}r{/Alt}');
     expect(store.getState().elements[0]!.angle).toBeCloseTo(Math.PI, 5);
+  });
+});
+
+describe('toolbar layout (like Excalidraw)', () => {
+  it('has the lock first, then the tools in the familiar order, then a "more" menu', () => {
+    renderApp();
+    const bar = screen.getByRole('toolbar', { name: 'Ferramentas' });
+    const names = within(bar).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    expect(names).toEqual(['Manter a ferramenta ativa', 'Mover o quadro', 'Selecionar', 'Retângulo', 'Losango', 'Elipse', 'Seta', 'Linha', 'Lápis', 'Texto', 'Fórmula', 'Borracha', 'Mais ferramentas']);
+  });
+
+  it('shows the key letter small on each tool', () => {
+    renderApp();
+    const bar = screen.getByRole('toolbar', { name: 'Ferramentas' });
+    expect(within(within(bar).getByRole('button', { name: 'Selecionar' })).getByText('V')).toBeInTheDocument();
+    expect(within(within(bar).getByRole('button', { name: 'Mover o quadro' })).getByText('H')).toBeInTheDocument();
+  });
+
+  it('the lock keeps the tool after drawing, and Q toggles it', async () => {
+    const store = renderApp();
+    const lock = screen.getByRole('button', { name: 'Manter a ferramenta ativa' });
+    expect(lock).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(lock);
+    expect(lock).toHaveAttribute('aria-pressed', 'true');
+    store.setTool('rectangle');
+    const canvas = screen.getByTestId('canvas');
+    for (const [x, y] of [[100, 100], [300, 100]]) {
+      fireEvent.pointerDown(canvas, { clientX: x, clientY: y, button: 0 });
+      fireEvent.pointerMove(canvas, { clientX: x! + 60, clientY: y! + 50 });
+      fireEvent.pointerUp(canvas, { clientX: x! + 60, clientY: y! + 50 });
+    }
+    expect(store.getState().elements).toHaveLength(2);
+    expect(store.getState().tool).toBe('rectangle');
+    await userEvent.keyboard('q');
+    expect(screen.getByRole('button', { name: 'Manter a ferramenta ativa' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('without the lock, the tool goes back to Selecionar after drawing', () => {
+    const store = renderApp();
+    store.setTool('rectangle');
+    const canvas = screen.getByTestId('canvas');
+    fireEvent.pointerDown(canvas, { clientX: 100, clientY: 100, button: 0 });
+    fireEvent.pointerMove(canvas, { clientX: 160, clientY: 150 });
+    fireEvent.pointerUp(canvas, { clientX: 160, clientY: 150 });
+    expect(store.getState().tool).toBe('select');
+  });
+
+  it('the more menu holds the elbow arrow, closes after choosing, and marks itself when that tool is on', async () => {
+    const store = renderApp();
+    const more = screen.getByRole('button', { name: 'Mais ferramentas' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    await userEvent.click(more);
+    await userEvent.click(screen.getByRole('menuitem', { name: /Seta em ângulo/ }));
+    expect(store.getState().tool).toBe('elbow');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mais ferramentas' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

@@ -109,6 +109,10 @@ export function handleShortcut(e: KeyboardEvent, store: EditorStore, actions: Sh
       store.reorder('back');
       return true;
   }
+  if (key === 'q') {
+    store.toggleToolLock();
+    return true;
+  }
   const tool = KEY_TO_TOOL[key];
   if (tool) {
     store.setTool(tool);

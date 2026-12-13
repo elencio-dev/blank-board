@@ -41,12 +41,12 @@ button:disabled { opacity: 0.4; cursor: default; }
 .toolbar {
   position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
   display: flex; gap: 2px; padding: 4px; background: var(--panel);
-  border-radius: 12px; box-shadow: var(--shadow); max-width: calc(100vw - 120px); overflow-x: auto;
+  border-radius: 12px; box-shadow: var(--shadow); max-width: calc(100vw - 120px); flex-wrap: wrap; align-items: center;
 }
 .tool { position: relative; width: 40px; height: 40px; border: 0; background: transparent; border-radius: 8px; display: grid; place-items: center; }
 .tool:hover { background: var(--accent-soft); }
 .tool.active { background: var(--accent-soft); color: var(--accent); }
-.tool .key { position: absolute; right: 3px; bottom: 0; font-size: 10px; font-weight: 600; color: var(--muted); }
+.tool .key { position: absolute; right: 4px; bottom: 1px; font-size: 9px; font-weight: 400; color: var(--muted); opacity: 0.8; }
 .tool.active .key { color: var(--accent); }
 .actions-list { display: grid; gap: 2px; }
 .action-row { display: flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 6px 8px; border-radius: 6px; text-align: left; }
@@ -156,3 +156,8 @@ kbd { font: 11px ui-monospace, monospace; background: var(--accent-soft); border
 .link-actions .danger { color: var(--danger); }
 .link-edit { display: grid; gap: 8px; width: 100%; }
 @media (max-width: 760px) { .workspace-bar { top: 60px; } .links-page { padding-top: 120px; } }
+
+.toolbar-sep { width: 1px; align-self: stretch; margin: 6px 4px; background: var(--border); }
+.more-wrap { position: relative; }
+.more-menu { top: 46px; left: auto; right: 0; min-width: 210px; }
+.more-item { display: flex; align-items: center; gap: 8px; }

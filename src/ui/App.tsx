@@ -13,7 +13,7 @@ import { Icon } from './icons';
 import { LinksPage } from './LinksPage';
 import { PropertiesPanel } from './PropertiesPanel';
 import { handleShortcut } from './shortcuts';
-import { TOOLS, Toolbar } from './Toolbar';
+import { ALL_TOOLS, Toolbar } from './Toolbar';
 import { useEditorState } from './useEditor';
 import { useWorkspaceState } from './useWorkspaces';
 import { WorkspaceBar } from './WorkspaceBar';
@@ -168,11 +168,12 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
       <div className="modal" role="dialog" aria-modal="true" aria-label="Atalhos">
         <h2>Atalhos</h2>
         <ul className="shortcuts">
-          {TOOLS.map((t) => (
+          {ALL_TOOLS.map((t) => (
             <li key={t.tool}><kbd>{t.key}</kbd> {t.label}</li>
           ))}
           <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Shift</kbd>+<kbd>Z</kbd> Desfazer / refazer</li>
           <li><kbd>Ctrl</kbd>+<kbd>C</kbd> <kbd>V</kbd> <kbd>D</kbd> Copiar, colar, duplicar</li>
+          <li><kbd>Q</kbd> Manter a ferramenta ativa (cadeado)</li>
           <li><kbd>Delete</kbd> Apagar · <kbd>Setas</kbd> Mover</li>
           <li><kbd>Shift</kbd> Proporção fixa / ângulos de 15°</li>
           <li><kbd>Espaço</kbd> + arrastar, ou roda do mouse: mover o quadro</li>

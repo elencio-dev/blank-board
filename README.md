@@ -15,7 +15,7 @@ Requer Node 20 ou mais novo.
 
 ## O que tem
 
-- Ferramentas: selecionar, mover o quadro, retângulo, losango, elipse, seta, linha, **seta em ângulo** (tecla `C`; segue em ângulos retos e muda de direção, e dá para arrastar a bolinha do meio para mover a dobra), lápis, texto, **fórmula** e borracha.
+- Ferramentas: selecionar, mover o quadro, retângulo, losango, elipse, seta, linha, **seta em ângulo** (no menu ⋮ da barra, tecla `C`; segue em ângulos retos e muda de direção, e dá para arrastar a bolinha do meio para mover a dobra), lápis, texto, **fórmula** e borracha.
 - Traço à mão (roughjs), com estilos reto, à mão e rabisco; cores de traço e de fundo; espessura; opacidade.
 - Selecionar vários, mover, redimensionar, duplicar, copiar e colar, ordem das camadas, desfazer e refazer.
 - Zoom e movimento do quadro (roda do mouse, Ctrl + roda, Espaço + arrastar), grade e tema escuro.
@@ -24,6 +24,10 @@ Requer Node 20 ou mais novo.
 ## Atalhos
 
 Cada ferramenta mostra a sua tecla no próprio botão (V, H, R, D, O, A, L, P, T, F, E), e as ações da seleção listam os seus atalhos. Tecle `?` para ver todos.
+
+## Barra de ferramentas
+
+No estilo do Excalidraw: cadeado (`Q`, mantém a ferramenta ativa depois de desenhar), mão, seleção, formas, seta, linha, lápis, texto, fórmula, borracha e o menu ⋮ com a seta em ângulo. A letra pequena em cada botão é o atalho.
 
 ## Workspaces e links de estudo
 

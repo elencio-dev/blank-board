@@ -21,6 +21,8 @@ export interface EditorState {
   marquee: Bounds | null;
   /** The shape an arrow end would attach to right now (highlighted while drawing). */
   bindHover: string | null;
+  /** Keep the drawing tool after each shape instead of going back to Selecionar. */
+  toolLock: boolean;
   theme: 'light' | 'dark';
   grid: boolean;
 }
@@ -52,6 +54,7 @@ export class EditorStore {
       editing: null,
       marquee: null,
       bindHover: null,
+      toolLock: false,
       theme: 'light',
       grid: false,
       ...initial,
@@ -104,6 +107,10 @@ export class EditorStore {
 
   setMarquee(marquee: Bounds | null): void {
     this.set({ marquee });
+  }
+
+  toggleToolLock(): void {
+    this.set({ toolLock: !this.state.toolLock });
   }
 
   setBindHover(id: string | null): void {
