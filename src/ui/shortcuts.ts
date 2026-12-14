@@ -34,9 +34,7 @@ export function handleShortcut(e: KeyboardEvent, store: EditorStore, actions: Sh
       case 'c':
         store.copy();
         return true;
-      case 'v':
-        store.paste();
-        return true;
+      // Ctrl+V is handled by the paste event (see useImageDrop): the clipboard may hold a picture.
       case 'd':
         store.duplicateSelected();
         return true;

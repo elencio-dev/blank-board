@@ -18,6 +18,7 @@ import { ReferenceLayer, SuggestionGhosts } from './ImportOverlay';
 import { createImportFlow } from './importFlow';
 import { realImageTools, type ImageTools } from './imageTools';
 import { createIndexedDbStorage } from './referenceDb';
+import { useImageDrop } from './useImageDrop';
 import { useImportState } from './useImport';
 import { LinksPage } from './LinksPage';
 import { PropertiesPanel } from './PropertiesPanel';
@@ -141,6 +142,13 @@ export function App({ store: given, imageTools }: { store?: EditorStore; /** Rep
   }, [importState.phase, tools]);
   useEffect(() => () => void reference.flush(), [reference]);
 
+  const dragging = useImageDrop({
+    enabled: tab === 'board',
+    onImage: (file) => void importFlow.importFile(file),
+    onNotImage: () => notify('Só dá para soltar uma imagem (PNG, JPG, WebP, GIF ou BMP). Para abrir um quadro salvo, use Menu › Abrir.', true),
+    onPlainPaste: () => !store.getState().editing && store.paste(),
+  });
+
   const zoomPercent = Math.round(state.camera.zoom * 100);
   const center: [number, number] = [window.innerWidth / 2, window.innerHeight / 2];
 
@@ -208,6 +216,11 @@ export function App({ store: given, imageTools }: { store?: EditorStore; /** Rep
         </div>
       )}
       {message && !message.error && <div className="toast" role="status">{message.text}</div>}
+      {dragging && (
+        <div className="drop-hint" role="status">
+          Solte a imagem para importar
+        </div>
+      )}
       <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden aria-label="Importar imagem" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void importFlow.importFile(file); }} />
       <input ref={fileInput} type="file" accept=".json,application/json" hidden aria-label="Abrir arquivo" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
     </div>
@@ -225,9 +238,9 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
             <li key={t.tool}><kbd>{t.key}</kbd> {t.label}</li>
           ))}
           <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Shift</kbd>+<kbd>Z</kbd> Desfazer / refazer</li>
-          <li><kbd>Ctrl</kbd>+<kbd>C</kbd> <kbd>V</kbd> <kbd>D</kbd> Copiar, colar, duplicar</li>
+          <li><kbd>Ctrl</kbd>+<kbd>C</kbd> <kbd>V</kbd> <kbd>D</kbd> Copiar, colar, duplicar (colar também importa uma imagem da área de transferência)</li>
           <li><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> No quadro: percorrer os elementos · <kbd>Enter</kbd> editar texto ou fórmula · <kbd>Esc</kbd> sair</li>
-          <li>Menu › <strong>Importar imagem…</strong>: transforma um diagrama em imagem (PNG, JPG…) em formas, setas e textos para revisar</li>
+          <li>Menu › <strong>Importar imagem…</strong>, ou arraste uma imagem para a tela: transforma um diagrama em imagem (PNG, JPG…) em formas, setas e textos para revisar</li>
           <li><kbd>Q</kbd> Manter a ferramenta ativa (cadeado)</li>
           <li><kbd>Delete</kbd> Apagar · <kbd>Setas</kbd> Mover</li>
           <li><kbd>Shift</kbd> Proporção fixa / ângulos de 15°</li>

@@ -240,3 +240,8 @@ kbd { font: 11px ui-monospace, monospace; background: var(--accent-soft); border
   .import-head .icon-btn { width: 44px; height: 44px; }
   .suggestion-actions button { min-height: 44px; }
 }
+
+.drop-hint {
+  position: fixed; inset: 12px; z-index: 20; display: grid; place-content: center; text-align: center; font-size: 20px; font-weight: 600;
+  color: var(--accent-text); background: color-mix(in srgb, var(--accent-soft) 85%, transparent); border: 3px dashed var(--accent); border-radius: 16px; pointer-events: none;
+}
