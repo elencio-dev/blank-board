@@ -59,7 +59,7 @@ export function loadWorkspaceData(storage: Pick<Storage, 'getItem'> = localStora
   return { workspaces: [{ id: 'w1', name: DEFAULT_NAME, elements: old.elements, links: [] }], activeId: 'w1', theme: old.theme };
 }
 
-export function saveWorkspaceData(data: WorkspaceData, theme: 'light' | 'dark', storage: Pick<Storage, 'setItem'> = localStorage): void {
+export function saveWorkspaceData(data: WorkspaceData, theme: 'light' | 'dark', storage: Pick<Storage, 'setItem'> = localStorage): boolean {
   try {
     storage.setItem(
       KEY_V2,
@@ -69,8 +69,10 @@ export function saveWorkspaceData(data: WorkspaceData, theme: 'light' | 'dark', 
         workspaces: data.workspaces.map((w) => ({ id: w.id, name: w.name, scene: serializeScene(w.elements), links: w.links })),
       }),
     );
+    return true;
   } catch {
     // Storage may be full or blocked: everything still works, it just is not remembered.
+    return false;
   }
 }
 

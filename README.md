@@ -25,6 +25,20 @@ Requer Node 20 ou mais novo.
 
 Cada ferramenta mostra a sua tecla no próprio botão (V, H, R, D, O, A, L, P, T, F, E), e as ações da seleção listam os seus atalhos. Tecle `?` para ver todos.
 
+## Montar diagramas (formas, setas, texto, imagens e ícones)
+
+Tudo isto está no painel **Propriedades** (aparece ao selecionar algo ou escolher uma ferramenta):
+
+- **Tipo de traço**: sólido, tracejado ou pontilhado (formas e setas; a ponta da seta continua sólida).
+- **Cantos**: retângulos retos ou arredondados.
+- **Pontas** da seta: no fim, no início, nas duas pontas ou nenhuma. **Tipo de seta**: reta, em ângulo ou curva.
+- **Texto dentro de formas e sobre setas**: duplo clique (ou `Enter` com a forma/seta selecionada). `Ctrl+Enter` ou `Esc` confirma. Em setas o texto fica no meio do traço, com um halo da cor do fundo para a linha não cortá-lo.
+- **Fonte**: manuscrita ou normal (sem serifa), e **Tamanho**, para textos e para o texto das formas.
+- **Imagem**: Menu › **Inserir imagem…**, ou arraste/cole uma imagem (PNG, JPG, WebP ou GIF; redimensionada para no máximo 1600 px e guardada dentro do quadro). SVG não é aceito, porque pode carregar scripts.
+- **Ícones**: botão **Ícones** da barra (banco de dados, nuvem, pessoa, servidor, computador, celular, engrenagem, cadeado, documento, chip, globo, e-mail); seguem a cor do traço e mudam de tamanho mantendo a proporção.
+
+Imagens grandes ocupam o armazenamento do navegador; se não couberem, o app avisa e o quadro deve ser guardado com **Salvar em arquivo**.
+
 ## Importar imagem (diagrama → formas editáveis)
 
 > **Desligado em produção.** Enquanto o reconhecimento está sendo afinado, a importação só existe ao desenvolver (`npm run dev`) e nos testes. A versão de produção (`npm run build`) não mostra o menu, não aceita arrastar/colar imagem e nem inclui os arquivos do OCR. Para gerar um build com ela ligada: `VITE_IMAGE_IMPORT=on npm run build`.
@@ -84,6 +98,8 @@ A renderização usa o MathJax (SVG, sem fontes externas), copiado de `node_modu
 - `src/ui`: componentes React.
 
 ## Limites conhecidos
+
+- Ainda não há molduras (contêiner tracejado com título que agrupa e move as formas), cilindro de banco de dados, bolinhas numeradas nem criação de seta arrastando de dentro da forma.
 
 - Importar imagem: reconhecimento por heurística (sem aprendizado de máquina). Degradês, setas em S ou muito assimétricas, texto manuscrito e tracejados que passam junto de texto ou de ícones colados na ponta da seta nem sempre são reconhecidos (tracejados retos e curvos soltos, com vãos de até ~48 px, são ligados traço a traço e pela ponta); setas ligadas passam a sair do meio de um lado da forma.
 

@@ -51,6 +51,7 @@ export function App({ store: given, imageTools, pictureTools = realPictureTools,
   const importState = useImportState(importSession);
   const imageInput = useRef<HTMLInputElement>(null);
   const pictureInput = useRef<HTMLInputElement>(null);
+  const warnedFull = useRef(false);
   const state = useEditorState(store);
   const { tab } = useWorkspaceState(ws);
   const wsState = ws.getState();
@@ -92,7 +93,11 @@ export function App({ store: given, imageTools, pictureTools = realPictureTools,
   }, [store, ws, actions]);
 
   useEffect(() => {
-    const timer = setTimeout(() => saveWorkspaceData(ws.snapshot(), state.theme), 300);
+    const timer = setTimeout(() => {
+      if (saveWorkspaceData(ws.snapshot(), state.theme) || warnedFull.current) return;
+      warnedFull.current = true;
+      notify('O quadro não coube no armazenamento do navegador (imagens grandes ocupam muito) e não será lembrado ao recarregar. Use Menu › Salvar em arquivo.', true);
+    }, 300);
     return () => clearTimeout(timer);
   }, [ws, wsState, state.elements, state.theme]);
 
@@ -254,6 +259,8 @@ function HelpDialog({ onClose, imageImport }: { onClose: () => void; imageImport
           {ALL_TOOLS.map((t) => (
             <li key={t.tool}><kbd>{t.key}</kbd> {t.label}</li>
           ))}
+          <li><kbd>Enter</kbd> ou duplo clique: escrever dentro de uma forma ou sobre uma seta</li>
+          <li>Menu › <strong>Inserir imagem…</strong> (ou arraste/cole uma imagem) e o botão <strong>Ícones</strong> da barra: figuras para os diagramas</li>
           <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Shift</kbd>+<kbd>Z</kbd> Desfazer / refazer</li>
           <li><kbd>Ctrl</kbd>+<kbd>C</kbd> <kbd>V</kbd> <kbd>D</kbd> Copiar, colar, duplicar (colar também importa uma imagem da área de transferência)</li>
           <li><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> No quadro: percorrer os elementos · <kbd>Enter</kbd> editar texto ou fórmula · <kbd>Esc</kbd> sair</li>
