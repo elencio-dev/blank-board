@@ -85,6 +85,6 @@ A renderização usa o MathJax (SVG, sem fontes externas), copiado de `node_modu
 
 ## Limites conhecidos
 
-- Importar imagem: reconhecimento por heurística (sem aprendizado de máquina). Degradês, setas em S ou muito assimétricas, texto manuscrito e tracejados com vãos maiores que ~8 px não são reconhecidos; setas ligadas passam a sair do meio de um lado da forma.
+- Importar imagem: reconhecimento por heurística (sem aprendizado de máquina). Degradês, setas em S ou muito assimétricas, texto manuscrito e tracejados que passam junto de texto ou de ícones colados na ponta da seta nem sempre são reconhecidos (tracejados retos e curvos soltos, com vãos de até ~48 px, são ligados traço a traço e pela ponta); setas ligadas passam a sair do meio de um lado da forma.
 
 - Sem rotação de linhas, setas e desenhos livres (só o botão Girar 90°, que muda os pontos), sem colaboração em tempo real e sem rotas de seta com mais de uma dobra.
