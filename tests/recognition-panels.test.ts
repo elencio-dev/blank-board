@@ -83,3 +83,38 @@ describe('panels in a whole recognition', () => {
     expect(areas).toEqual([...areas].sort((a, b) => b - a));
   });
 });
+
+describe('icon fragments', () => {
+  const icon = (s: Synth) => s.ellipse(70, 60, 34, 34, { fill: '#ffd43b' }).rect(120, 62, 30, 30, { fill: '#a5d8ff' });
+
+  it('small shapes sitting on a panel are icon parts, not diagram boxes', async () => {
+    const s = icon(new Synth(500, 300).fillRect(20, 20, 460, 260, BEIGE));
+    const r = await recognizeDiagram(s.raster(), { ocr: null, width: 500 });
+    expect(r.suggestions.filter((x) => x.element.type !== 'rectangle' || (x.element as { backgroundColor: string }).backgroundColor === BEIGE)).toHaveLength(1); // just the panel
+    expect(r.suggestions).toHaveLength(1);
+    expect(r.warnings.join(' ')).toMatch(/ícone/);
+  });
+
+  it('the same small shapes on a plain page stay: they may be real boxes', async () => {
+    const r = await recognizeDiagram(icon(new Synth(500, 300)).raster(), { ocr: null, width: 500 });
+    expect(r.suggestions).toHaveLength(2);
+  });
+
+  it('a big box on a panel stays', async () => {
+    const s = new Synth(500, 300).fillRect(20, 20, 460, 260, BEIGE).rect(60, 60, 200, 120, { fill: '#ffffff' });
+    const r = await recognizeDiagram(s.raster(), { ocr: null, width: 500 });
+    expect(r.suggestions.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('tiny loose strokes are specks of drawings, not arrows', async () => {
+    const s = new Synth(600, 300).arrow([[100, 150], [128, 150]]).arrow([[100, 220], [500, 220]]);
+    const r = await recognizeDiagram(s.raster(), { ocr: null, width: 600 });
+    expect(r.suggestions.filter((x) => x.element.type === 'arrow')).toHaveLength(1);
+  });
+
+  it('a short arrow that joins two boxes stays', async () => {
+    const s = new Synth(600, 200).rect(20, 40, 100, 80).rect(170, 40, 100, 80).arrow([[120, 80], [170, 80]]);
+    const r = await recognizeDiagram(s.raster(), { ocr: null, width: 600 });
+    expect(r.suggestions.filter((x) => x.element.type === 'arrow')).toHaveLength(1);
+  });
+});

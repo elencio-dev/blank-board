@@ -22,6 +22,7 @@ const MIN_LENGTH = 25;
 const MAX_VERTICES = 6;
 const HEAD_RADIUS = 10;
 const HEAD_RATIO = 1.4;
+const HEAD_ALLOWANCE = 16; // in stroke-widths of area
 const KEEP_AWAY = 8; // ink this close to a line's centre line belongs to it; further is something else (a label)
 
 /** Thins a blob to a 1px skeleton (Zhang-Suen). `m` has a 1px empty margin. */
@@ -158,7 +159,8 @@ export function detectLines(ink: Ink, shapes: readonly ShapeDetection[]): { line
     skeletonize(local, lw, lh);
     const raw = longestPath(local, lw, lh).map((p): Pt => [p[0] + blob.x0 - 1, p[1] + blob.y0 - 1]);
     const length = pathLength(raw);
-    if (length < MIN_LENGTH || blob.area / length > maxThickness) continue; // text and icons are fat for their length
+    // Text and icons are fat for their length; an arrowhead adds a fixed lump, which matters on a short arrow.
+    if (length < MIN_LENGTH || blob.area > maxThickness * length + HEAD_ALLOWANCE * (typicalStroke + 2 * GAP)) continue;
 
     let pts = simplify(raw, 2.5);
     // The skeleton of a filled head runs out to one of its corners: that short last leg is not part of the line.

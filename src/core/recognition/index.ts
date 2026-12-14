@@ -65,13 +65,27 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
     const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
     return w > 0 && h > 0 ? (w * h) / (a.width * a.height + b.width * b.height - w * h) : 0;
   };
-  const freePanels = panels.filter((p) => !shapes.some((s) => overlap(p, s) > 0.5));
+  const maxSide = Math.max(raster.width, raster.height);
+  // Small things lying on a coloured panel are almost always parts of an icon, not boxes of the diagram.
+  const small = (b: { width: number; height: number }) => Math.max(b.width, b.height) <= 0.08 * maxSide;
+  // "On a panel" means inside one at least three times as big (an icon's own flat colour is a panel too).
+  const onPanel = (b: { width: number; height: number }, x: number, y: number) =>
+    panels.some((p) => x >= p.x && x <= p.x + p.width && y >= p.y && y <= p.y + p.height && p.width * p.height >= 3 * b.width * b.height);
+  const keptShapes = shapes.filter((s) => !(small(s) && onPanel(s, s.x + s.width / 2, s.y + s.height / 2)));
+  const freePanels = panels.filter((p) => !shapes.some((s) => overlap(p, s) > 0.5) && !(small(p) && onPanel(p, p.x - 3, p.y + p.height / 2)));
+  const iconParts = shapes.length - keptShapes.length + (panels.length - freePanels.length - panels.filter((p) => shapes.some((s) => overlap(p, s) > 0.5)).length);
   onProgress?.('formas', 1);
   await breathe();
   check();
 
   const { lines, leftover } = detectLines(ink, shapes);
-  const links = linkArrows(lines, shapes);
+  // A short, loose stroke is a speck of a drawing, not an arrow of the diagram.
+  const loose = (l: (typeof lines)[number]) => Math.hypot(l.points[l.points.length - 1]![0] - l.points[0]![0], l.points[l.points.length - 1]![1] - l.points[0]![1]) < 0.05 * maxSide;
+  const allLinks = linkArrows(lines, keptShapes);
+  const keepLine = lines.map((l, i) => !(loose(l) && !allLinks[i]!.start && !allLinks[i]!.end));
+  const specks = keepLine.filter((k) => !k).length;
+  const keptLines = lines.filter((_, i) => keepLine[i]);
+  const links = allLinks.filter((_, i) => keepLine[i]);
   onProgress?.('linhas', 1);
   await breathe();
   check();
@@ -93,8 +107,8 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
     });
   }
 
-  const shapeIds = shapes.map(() => newId());
-  shapes.forEach((s, i) => {
+  const shapeIds = keptShapes.map(() => newId());
+  keptShapes.forEach((s, i) => {
     const at = toScene(s.x, s.y);
     const element: SceneElement = {
       ...createElement(s.type, at[0], at[1]),
@@ -117,7 +131,7 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
     });
   });
 
-  lines.forEach((line, i) => {
+  keptLines.forEach((line, i) => {
     const abs = line.points.map((p) => toScene(p[0], p[1]));
     const [first] = abs;
     const points: Array<[number, number]> = abs.map((p) => [p[0] - first![0], p[1] - first![1]]);
@@ -217,6 +231,8 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
     if (dropped) warnings.push(`${dropped} região(ões) de texto descartada(s): leitura duvidosa ou sem letras.`);
   }
   onProgress?.('texto', 1);
+  if (iconParts > 0) warnings.push(`${iconParts} forma(s) pequena(s) sobre painéis descartada(s): provavelmente partes de ícones.`);
+  if (specks > 0) warnings.push(`${specks} traço(s) curto(s) e soltos descartado(s).`);
   if (suggestions.length === 0) warnings.push('Nada foi reconhecido. Tente uma imagem com traços escuros sobre fundo claro, ou aumente a sensibilidade.');
   return { suggestions, background, warnings };
 }
