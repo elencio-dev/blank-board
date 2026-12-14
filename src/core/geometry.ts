@@ -4,10 +4,48 @@ import type { Bounds, HandleName, Point, SceneElement } from './types';
 
 export const MIN_SIZE = 4;
 
+export const DEFAULT_CURVE = 0.3;
+export const MAX_CURVE = 1.5;
+
+/** Is this a line or arrow drawn as a curve? */
+export function isCurved(el: SceneElement): el is Extract<SceneElement, { points: unknown }> & { curve: number } {
+  return (el.type === 'arrow' || el.type === 'line') && typeof el.curve === 'number' && el.curve !== 0 && el.points.length >= 2;
+}
+
+/** The control point of a curve, relative to the element: beside the middle of the chord by curve × length. */
+export function curveControl(points: readonly Point[], curve: number): Point {
+  const a = points[0]!;
+  const b = points[points.length - 1]!;
+  return [(a[0] + b[0]) / 2 - (b[1] - a[1]) * curve, (a[1] + b[1]) / 2 + (b[0] - a[0]) * curve];
+}
+
+/** The middle of the curve itself (halfway between the chord and the control point). */
+export function curveApex(points: readonly Point[], curve: number): Point {
+  const a = points[0]!;
+  const b = points[points.length - 1]!;
+  const c = curveControl(points, curve);
+  return [0.25 * a[0] + 0.5 * c[0] + 0.25 * b[0], 0.25 * a[1] + 0.5 * c[1] + 0.25 * b[1]];
+}
+
+/** The curve as a polyline, for hit tests and bounds. */
+export function curvedPoints(points: readonly Point[], curve: number, segments = 24): Point[] {
+  const a = points[0]!;
+  const b = points[points.length - 1]!;
+  const c = curveControl(points, curve);
+  const out: Point[] = [];
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const u = 1 - t;
+    out.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]);
+  }
+  return out;
+}
+
 export function getBounds(el: SceneElement): Bounds {
   if (isLinear(el)) {
-    const xs = el.points.map((p) => p[0]);
-    const ys = el.points.map((p) => p[1]);
+    const shown = isCurved(el) ? curvedPoints(el.points, el.curve) : el.points;
+    const xs = shown.map((p) => p[0]);
+    const ys = shown.map((p) => p[1]);
     const minX = Math.min(...xs);
     const minY = Math.min(...ys);
     return { x: el.x + minX, y: el.y + minY, width: Math.max(...xs) - minX, height: Math.max(...ys) - minY };
@@ -103,7 +141,7 @@ export function hitTest(el: SceneElement, point: Point, tolerance: number): bool
     case 'line':
     case 'arrow':
     case 'freedraw':
-      return nearPolyline([p[0] - el.x, p[1] - el.y], el.points as Point[], pad, false);
+      return nearPolyline([p[0] - el.x, p[1] - el.y], isCurved(el) ? curvedPoints(el.points, el.curve) : (el.points as Point[]), pad, false);
     case 'text':
     case 'formula':
       return p[0] >= el.x - tolerance && p[0] <= el.x + el.width + tolerance && p[1] >= el.y - tolerance && p[1] <= el.y + el.height + tolerance;
@@ -117,6 +155,10 @@ export function elbowStartsHorizontal(el: { points: readonly Point[] }): boolean
 
 /** Where to grab the middle segment of an elbow arrow to move the bend. */
 export function bendHandlePosition(el: SceneElement): Point | null {
+  if (isCurved(el)) {
+    const apex = curveApex(el.points, el.curve);
+    return [el.x + apex[0], el.y + apex[1]];
+  }
   if (!isLinear(el) || !el.elbow || el.points.length !== 4) return null;
   const a = el.points[1]!;
   const b = el.points[2]!;

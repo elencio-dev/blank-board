@@ -1,3 +1,4 @@
+import { isCurved } from './geometry';
 import type { Binding, SceneElement } from './types';
 
 const NAMES = {
@@ -24,7 +25,7 @@ export function describeKind(el: SceneElement): string {
     case 'formula':
       return `Fórmula ${el.latex.length > MAX_TEXT ? `${el.latex.slice(0, MAX_TEXT)}…` : el.latex}`;
     case 'arrow':
-      return el.elbow ? 'Seta em ângulo' : NAMES.arrow;
+      return el.elbow ? 'Seta em ângulo' : isCurved(el) ? 'Seta curva' : NAMES.arrow;
     default:
       return NAMES[el.type];
   }

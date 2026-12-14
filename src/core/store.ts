@@ -1,7 +1,8 @@
 import { alignElements, distributeElements, type Align, type Axis } from './arrange';
-import { detachMoved, reconcileBindings } from './binding';
+import { detachMoved, reconcileBindings, routeArrow, sideFor } from './binding';
 import { INITIAL_CAMERA, panBy, zoomAt } from './camera';
 import { DEFAULT_STYLE, createElement, hasFont, newId, randomSeed } from './elements';
+import { DEFAULT_CURVE, isCurved } from './geometry';
 import { rotateElements } from './rotation';
 import { emptyHistory, record, redo as redoHistory, undo as undoHistory, type History } from './history';
 import type { Binding, Bounds, Camera, Point, SceneElement, Style, Tool } from './types';
@@ -229,6 +230,24 @@ export class EditorStore {
 
   distributeSelected(axis: Axis): void {
     this.arrange((els, ids) => distributeElements(els, ids, axis));
+  }
+
+  /** Turns the selected arrows straight, right-angled or curved, keeping what they are attached to. */
+  setArrowKind(kind: 'straight' | 'elbow' | 'curve'): void {
+    const ids = new Set(this.state.selectedIds);
+    const before = this.state.elements;
+    const next = before.map((el) => {
+      if (!ids.has(el.id) || el.type !== 'arrow') return el;
+      const { elbow, curve, bend, ...rest } = el;
+      const current = el.elbow ? 'elbow' : isCurved(el) ? 'curve' : 'straight';
+      if (current === kind) return el;
+      const first = el.points[0]!;
+      const last = el.points[el.points.length - 1]!;
+      const shaped = kind === 'elbow' ? { ...rest, elbow: true } : kind === 'curve' ? { ...rest, curve: DEFAULT_CURVE } : rest;
+      return routeArrow(shaped, [el.x + first[0], el.y + first[1]], [el.x + last[0], el.y + last[1]], { startSide: sideFor(before, el.startBinding), endSide: sideFor(before, el.endBinding) });
+    });
+    if (next.every((e, i) => e === before[i])) return;
+    this.change(next);
   }
 
   deleteSelected(): void {

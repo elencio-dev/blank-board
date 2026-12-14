@@ -128,3 +128,23 @@ describe('pasting', () => {
     expect(tools.decode).not.toHaveBeenCalled();
   });
 });
+
+describe('arrow kind in the properties panel', () => {
+  it('offers Reta / Em ângulo / Curva for a selected arrow and applies it', async () => {
+    const { store } = mount();
+    store.setElements([{ ...createElement('arrow', 0, 0), id: 'ar', points: [[0, 0], [100, 0]], width: 100, height: 0 } as SceneElement]);
+    act(() => store.select(['ar']));
+    const group = screen.getByRole('group', { name: 'Tipo de seta' });
+    expect(within(group).getByRole('button', { name: 'Reta' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(group).getByRole('button', { name: 'Curva' }));
+    expect((store.getState().elements[0] as { curve?: number }).curve).toBeGreaterThan(0);
+    expect(within(group).getByRole('button', { name: 'Curva' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('is not shown for a rectangle', () => {
+    const { store } = mount();
+    store.setElements([{ ...createElement('rectangle', 0, 0), id: 'r', width: 50, height: 50 } as SceneElement]);
+    act(() => store.select(['r']));
+    expect(screen.queryByRole('group', { name: 'Tipo de seta' })).not.toBeInTheDocument();
+  });
+});

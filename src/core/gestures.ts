@@ -5,8 +5,11 @@ import { createElement, isLinear } from './elements';
 import { ROTATE_HANDLE_PX, angleOf, boundsCenter, getAABB, rotateHandlePosition, selectionAABB } from './rotation';
 import {
   applyBounds,
+  DEFAULT_CURVE,
+  MAX_CURVE,
   bendHandlePosition,
   elbowStartsHorizontal,
+  isCurved,
   containsBounds,
   getBounds,
   hitHandle,
@@ -53,7 +56,7 @@ const TOUCH_HANDLE_PX = 22;
 const MIN_DRAG = 3;
 const SNAP = Math.PI / 12;
 
-const DRAWING = new Set(['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'elbow', 'freedraw']);
+const DRAWING = new Set(['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'elbow', 'curve', 'freedraw']);
 
 /** Turns pointer events into editor actions. Knows nothing about React or the DOM. */
 export class Gestures {
@@ -157,12 +160,12 @@ export class Gestures {
 
   private startDrawing(e: PointerInfo): void {
     const { tool, style, elements } = this.store.getState();
-    const arrowTool = tool === 'arrow' || tool === 'elbow';
+    const arrowTool = tool === 'arrow' || tool === 'elbow' || tool === 'curve';
     // An arrow that starts on a shape sticks to it, from the middle of the nearest side.
     const startBinding = arrowTool ? findBinding(elements, e.scene, BIND_MARGIN_PX / this.zoom) : null;
     const start: Point = startBinding ? sidePoint(elements.find((x) => x.id === startBinding.elementId)!, startBinding.side) : e.scene;
-    const made = createElement(tool === 'elbow' ? 'arrow' : (tool as SceneElement['type']), start[0], start[1], style);
-    let el: SceneElement = tool === 'elbow' && isLinear(made) ? { ...made, elbow: true } : made;
+    const made = createElement(tool === 'elbow' || tool === 'curve' ? 'arrow' : (tool as SceneElement['type']), start[0], start[1], style);
+    let el: SceneElement = tool === 'elbow' && isLinear(made) ? { ...made, elbow: true } : tool === 'curve' && isLinear(made) ? { ...made, curve: DEFAULT_CURVE } : made;
     if (el.type === 'arrow') el = { ...el, startBinding };
     this.store.setElements([...elements, el]);
     this.store.select([]);
@@ -294,6 +297,7 @@ export class Gestures {
   private moveBend(g: Extract<Gesture, { kind: 'bend' }>, p: Point): void {
     const list = this.store.getState().elements;
     const el = list.find((x) => x.id === g.id);
+    if (el && isCurved(el)) return this.moveCurve(list, el, p);
     if (!el || el.type !== 'arrow' || el.points.length !== 4) return;
     const end = el.points[3]!;
     const horizontal = elbowStartsHorizontal(el);
@@ -306,6 +310,18 @@ export class Gestures {
       endSide: sideFor(list, el.endBinding),
     });
     this.store.setElements(list.map((x) => (x.id === g.id ? routed : x)));
+  }
+
+  /** Pulls a curved arrow's middle: the curve is how far (as a share of the length) the pointer is from the chord. */
+  private moveCurve(list: readonly SceneElement[], el: Extract<SceneElement, { points: unknown }>, p: Point): void {
+    const a = el.points[0]!;
+    const b = el.points[el.points.length - 1]!;
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (length === 0) return;
+    const offset = (p[0] - el.x - (a[0] + b[0]) / 2) * (-(b[1] - a[1]) / length) + (p[1] - el.y - (a[1] + b[1]) / 2) * ((b[0] - a[0]) / length);
+    let curve = Math.max(-MAX_CURVE, Math.min(MAX_CURVE, (2 * offset) / length)); // the middle of the curve is halfway to its control point
+    if (Math.abs(curve) < 0.02) curve = curve < 0 ? -0.02 : 0.02; // never exactly straight, or the handle would vanish
+    this.store.setElements(list.map((x) => (x.id === el.id ? { ...el, curve } : x)));
   }
 
   /** Drags one end of an arrow or line; an arrow end near a shape attaches to it, away from shapes it comes loose. */

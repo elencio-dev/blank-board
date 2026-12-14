@@ -21,7 +21,10 @@ export const TOOLS: Array<{ tool: Tool; label: string; key: string; digit?: stri
 ];
 
 /** Less common tools, behind the ⋮ button. */
-export const MORE_TOOLS: Array<{ tool: Tool; label: string; key: string }> = [{ tool: 'elbow', label: 'Seta em ângulo', key: 'C' }];
+export const MORE_TOOLS: Array<{ tool: Tool; label: string; key: string }> = [
+  { tool: 'elbow', label: 'Seta em ângulo', key: 'C' },
+  { tool: 'curve', label: 'Seta curva', key: 'U' },
+];
 
 /** Every tool with its key, for the help dialog. */
 export const ALL_TOOLS = [...TOOLS, ...MORE_TOOLS];

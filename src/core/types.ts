@@ -9,6 +9,7 @@ export type Tool =
   | 'arrow'
   | 'line'
   | 'elbow'
+  | 'curve'
   | 'freedraw'
   | 'text'
   | 'formula'
@@ -52,6 +53,11 @@ export interface LinearElement extends Common {
   points: Point[];
   /** An arrow whose segments are all horizontal or vertical (right-angle turns). */
   elbow?: boolean;
+  /**
+   * Arrows and lines with two points: how far the curve bulges sideways, as a share of the length
+   * (positive: to the right of the direction of travel on screen). Absent or 0: straight.
+   */
+  curve?: number;
   /** Where the middle segment of an elbow arrow sits between start (0) and end (1). */
   bend?: number;
   /** Arrows only: the shapes the ends are attached to. They follow when the shapes move. */

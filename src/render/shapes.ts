@@ -1,6 +1,6 @@
 import rough from 'roughjs';
 import type { Options } from 'roughjs/bin/core';
-import { diamondVertices } from '../core/geometry';
+import { curveControl, diamondVertices, isCurved } from '../core/geometry';
 import type { LinearElement, Point, SceneElement } from '../core/types';
 
 export interface PathSpec {
@@ -77,9 +77,14 @@ export function elementPaths(el: SceneElement): PathSpec[] {
     case 'line':
     case 'arrow': {
       const abs = (el as LinearElement).points.map((p): [number, number] => [el.x + p[0], el.y + p[1]]);
-      specs = toSpecs(generator.linearPath(abs, { ...o, fill: undefined }));
+      const bent = isCurved(el);
+      const control = bent ? curveControl(el.points, el.curve) : null;
+      const through: [number, number] = control ? [el.x + control[0], el.y + control[1]] : [0, 0];
+      const [from, to] = [abs[0]!, abs[abs.length - 1]!];
+      specs = bent ? toSpecs(generator.path(`M ${from[0]} ${from[1]} Q ${through[0]} ${through[1]} ${to[0]} ${to[1]}`, { ...o, fill: undefined })) : toSpecs(generator.linearPath(abs, { ...o, fill: undefined }));
       if (el.type === 'arrow') {
-        for (const head of arrowHead(abs)) specs.push(...toSpecs(generator.linearPath(head.map((p): [number, number] => [p[0], p[1]]), { ...o, fill: undefined })));
+        // A curve ends going in the direction from its control point, not from the other end.
+        for (const head of arrowHead(bent ? [through, to] : abs)) specs.push(...toSpecs(generator.linearPath(head.map((p): [number, number] => [p[0], p[1]]), { ...o, fill: undefined })));
       }
       break;
     }

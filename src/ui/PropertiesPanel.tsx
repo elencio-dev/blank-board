@@ -1,6 +1,7 @@
 import type { Align, Axis } from '../core/arrange';
 import type { EditorStore } from '../core/store';
-import type { Roughness } from '../core/types';
+import { isCurved } from '../core/geometry';
+import type { Roughness, SceneElement } from '../core/types';
 import { useState } from 'react';
 import { Icon } from './icons';
 import { useEditorState } from './useEditor';
@@ -17,6 +18,12 @@ const STYLES: Array<{ value: Roughness; label: string }> = [
   { value: 1, label: 'À mão' },
   { value: 2, label: 'Rabisco' },
 ];
+const ARROW_KINDS: Array<{ value: 'straight' | 'elbow' | 'curve'; label: string }> = [
+  { value: 'straight', label: 'Reta' },
+  { value: 'elbow', label: 'Em ângulo' },
+  { value: 'curve', label: 'Curva' },
+];
+const arrowKindOf = (el: SceneElement): 'straight' | 'elbow' | 'curve' => (el.type === 'arrow' && el.elbow ? 'elbow' : isCurved(el) ? 'curve' : 'straight');
 const FONTS = [
   { value: 20, label: 'P' },
   { value: 28, label: 'M' },
@@ -97,6 +104,14 @@ export function PropertiesPanel({ store }: { store: EditorStore }) {
       </button>
       <Swatches label="Traço" colors={STROKES} value={shown.strokeColor} onPick={(c) => store.setStyle({ strokeColor: c })} />
       {!noFill && !noFillTool && <Swatches label="Fundo" colors={FILLS} value={shown.backgroundColor} onPick={(c) => store.setStyle({ backgroundColor: c })} />}
+      {selected.some((e) => e.type === 'arrow') && (
+        <Choice
+          label="Tipo de seta"
+          options={ARROW_KINDS}
+          value={arrowKindOf(selected.find((e) => e.type === 'arrow')!)}
+          onPick={(kind) => store.setArrowKind(kind)}
+        />
+      )}
       {!hasFont && <Choice label="Espessura" options={WIDTHS} value={shown.strokeWidth} onPick={(v) => store.setStyle({ strokeWidth: v })} />}
       {!hasFont && state.tool !== 'freedraw' && <Choice label="Estilo" options={STYLES} value={shown.roughness} onPick={(v) => store.setStyle({ roughness: v })} />}
       {hasFont && <Choice label="Tamanho" options={FONTS} value={FONTS.reduce((a, b) => (Math.abs(b.value - fontSize) < Math.abs(a.value - fontSize) ? b : a)).value} onPick={(v) => store.setStyle({ fontSize: v })} />}

@@ -1,3 +1,4 @@
+import { MAX_CURVE } from './geometry';
 import type { Binding, SceneElement, Side } from './types';
 
 export const FILE_TYPE = 'quadro-com-formulas';
@@ -82,6 +83,8 @@ function clean(el: SceneElement): SceneElement {
   if (el.type === 'line' || el.type === 'arrow' || el.type === 'freedraw') {
     if (typeof raw.elbow !== 'boolean') delete base.elbow;
     if (!isNumber(raw.bend)) delete base.bend;
+    if (!isNumber(raw.curve)) delete base.curve;
+    else base.curve = Math.max(-MAX_CURVE, Math.min(MAX_CURVE, raw.curve));
   }
   if (el.type === 'arrow') {
     base.startBinding = safeBinding(raw.startBinding);
