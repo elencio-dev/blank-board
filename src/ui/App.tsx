@@ -40,7 +40,9 @@ export function App({ store: given }: { store?: EditorStore }) {
   const closeMenu = useCallback(() => setMenu(false), []);
   const menuKeys = useMenu<HTMLDivElement>(menu, closeMenu);
   const [help, setHelp] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  // Errors stay until closed; information goes away by itself.
+  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const notify = (text: string, error = false) => setMessage({ text, error });
   const [mathError, setMathError] = useState(false);
 
   // MathJax is large: it is fetched the first time a board has (or is about to get) a formula.
@@ -80,7 +82,7 @@ export function App({ store: given }: { store?: EditorStore }) {
   }, [state.theme]);
 
   useEffect(() => {
-    if (!message) return;
+    if (!message || message.error) return;
     const timer = setTimeout(() => setMessage(null), 4000);
     return () => clearTimeout(timer);
   }, [message]);
@@ -88,14 +90,14 @@ export function App({ store: given }: { store?: EditorStore }) {
   const exportAs = async (kind: 'svg' | 'png') => {
     setMenu(false);
     const { elements } = store.getState();
-    if (elements.length === 0) return setMessage('O quadro está vazio. Desenhe algo antes de exportar.');
+    if (elements.length === 0) return notify('O quadro está vazio. Desenhe algo antes de exportar.', true);
     const selected = store.getSelected();
     const exported = sceneToSvg(selected.length ? selected : elements);
     try {
       if (kind === 'svg') download('quadro.svg', new Blob([exported.svg], { type: 'image/svg+xml' }));
       else download('quadro.png', await svgToPngBlob(exported));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível exportar.');
+      notify(error instanceof Error ? error.message : 'Não foi possível exportar.', true);
     }
   };
 
@@ -103,9 +105,9 @@ export function App({ store: given }: { store?: EditorStore }) {
     if (!file) return;
     try {
       store.load(parseScene(await file.text()));
-      setMessage(`“${file.name}” aberto.`);
+      notify(`“${file.name}” aberto.`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível abrir o arquivo.');
+      notify(error instanceof Error ? error.message : 'Não foi possível abrir o arquivo.', true);
     }
   };
 
@@ -163,7 +165,13 @@ export function App({ store: given }: { store?: EditorStore }) {
       {tab === 'board' && <FormulaDialog store={store} />}
       {help && <HelpDialog onClose={() => setHelp(false)} />}
       {mathError && <div className="toast" role="alert">Não foi possível carregar o renderizador de fórmulas. As fórmulas não aparecerão.</div>}
-      {message && <div className="toast" role="status">{message}</div>}
+      {message?.error && (
+        <div className="toast toast-error" role="alert">
+          <span>{message.text}</span>
+          <button type="button" aria-label="Fechar aviso" onClick={() => setMessage(null)}>×</button>
+        </div>
+      )}
+      {message && !message.error && <div className="toast" role="status">{message.text}</div>}
       <input ref={fileInput} type="file" accept=".json,application/json" hidden aria-label="Abrir arquivo" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
     </div>
   );

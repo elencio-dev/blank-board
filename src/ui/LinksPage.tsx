@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { hostOf, type Link } from '../core/links';
 import type { WorkspaceStore } from '../core/workspaces';
 import { useWorkspaceState } from './useWorkspaces';
@@ -12,11 +12,16 @@ export function LinksPage({ ws }: { ws: WorkspaceStore }) {
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const urlField = useRef<HTMLInputElement>(null);
 
   const add = (e: React.FormEvent) => {
     e.preventDefault();
     const result = ws.addLink(url, { title, note });
-    if (!result.ok) return setError(result.error);
+    if (!result.ok) {
+      setError(result.error);
+      urlField.current?.focus(); // keyboard and screen reader users land on the field to fix
+      return;
+    }
     setError(null);
     setUrl('');
     setTitle('');
@@ -28,11 +33,27 @@ export function LinksPage({ ws }: { ws: WorkspaceStore }) {
       <div className="links-inner">
         <h2>Links de estudo</h2>
         <p className="muted">Material complementar dos diagramas do workspace “{workspace.name}”.</p>
-        <form className="link-form" onSubmit={add}>
-          <label className="field">
-            Endereço do link
-            <input value={url} inputMode="url" placeholder="https://…" onChange={(e) => { setUrl(e.target.value); setError(null); }} />
-          </label>
+        <form className="link-form" onSubmit={add} noValidate>
+          <div className="field-group">
+            <label className="field">
+              Endereço do link
+              <input
+                ref={urlField}
+                type="url"
+                required
+                autoComplete="off"
+                spellCheck={false}
+                inputMode="url"
+                placeholder="https://…"
+                value={url}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? 'link-url-help link-url-error' : 'link-url-help'}
+                onChange={(e) => { setUrl(e.target.value); setError(null); }}
+              />
+            </label>
+            <p id="link-url-help" className="field-help">Obrigatório. Pode digitar sem https://.</p>
+            {error && <p id="link-url-error" role="alert" className="form-error">{error}</p>}
+          </div>
           <label className="field">
             Título (opcional)
             <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
@@ -43,7 +64,6 @@ export function LinksPage({ ws }: { ws: WorkspaceStore }) {
           </label>
           <button type="submit" className="primary">Adicionar link</button>
         </form>
-        {error && <p role="alert" className="form-error">{error}</p>}
 
         {workspace.links.length === 0 ? (
           <p className="empty">Nenhum link ainda.</p>
@@ -80,18 +100,39 @@ function EditRow({ ws, link, onDone }: { ws: WorkspaceStore; link: Link; onDone:
   const [note, setNote] = useState(link.note);
   const [url, setUrl] = useState(link.url);
   const [error, setError] = useState<string | null>(null);
+  const urlField = useRef<HTMLInputElement>(null);
+  const errorId = `link-edit-error-${link.id}`;
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     const result = ws.updateLink(link.id, { title, note, url });
-    if (!result.ok) return setError(result.error);
+    if (!result.ok) {
+      setError(result.error);
+      urlField.current?.focus();
+      return;
+    }
     onDone();
   };
   return (
-    <form className="link-edit" onSubmit={save}>
+    <form className="link-edit" onSubmit={save} noValidate>
       <label className="field">Título do link<input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} /></label>
-      <label className="field">URL do link<input value={url} onChange={(e) => { setUrl(e.target.value); setError(null); }} /></label>
+      <div className="field-group">
+        <label className="field">
+          URL do link
+          <input
+            ref={urlField}
+            type="url"
+            required
+            autoComplete="off"
+            spellCheck={false}
+            value={url}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            onChange={(e) => { setUrl(e.target.value); setError(null); }}
+          />
+        </label>
+        {error && <p id={errorId} role="alert" className="form-error">{error}</p>}
+      </div>
       <label className="field">Anotação do link<input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} /></label>
-      {error && <p role="alert" className="form-error">{error}</p>}
       <div className="actions">
         <button type="button" onClick={onDone}>Cancelar</button>
         <button type="submit" className="primary">Salvar link</button>

@@ -173,7 +173,7 @@ describe('menu', () => {
     renderApp();
     await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Exportar PNG' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('O quadro está vazio');
+    expect(await screen.findByRole('alert')).toHaveTextContent('O quadro está vazio');
   });
 
   it('remembers the board between visits', async () => {

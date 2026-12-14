@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEditorStore } from '../src/core/store';
@@ -201,5 +201,111 @@ describe('remembering', () => {
     await userEvent.click(screen.getByRole('tab', { name: /^Links/ }));
     expect(screen.getByRole('link', { name: 'Artigo' })).toBeInTheDocument();
     expect(within(screen.getByRole('tablist')).getByRole('tab', { name: 'Links (1)' })).toBeInTheDocument();
+  });
+});
+
+describe('link form for assistive technology', () => {
+  async function openLinks() {
+    renderApp();
+    await userEvent.click(screen.getByRole('tab', { name: /^Links/ }));
+    return screen.getByLabelText('Endereço do link');
+  }
+
+  it('the address field is a required url field with a hint, and does not autofill', async () => {
+    const field = await openLinks();
+    expect(field).toHaveAttribute('type', 'url');
+    expect(field).toBeRequired();
+    expect(field).toHaveAttribute('autocomplete', 'off');
+    expect(field).toHaveAccessibleDescription(/Obrigatório/);
+    expect(field).toHaveAccessibleDescription(/https/);
+    expect(field).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('a refused address is marked invalid, described by the error, and gets the focus back', async () => {
+    const field = await openLinks();
+    await addLink('javascript:alert(1)');
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field).toHaveAccessibleDescription(/endereço web válido/);
+    expect(field).toHaveFocus();
+    await userEvent.type(field, 'x'); // typing again clears the error
+    expect(field).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows the error right under the field, not at the bottom of the form', async () => {
+    const field = await openLinks();
+    await userEvent.click(screen.getByRole('button', { name: 'Adicionar link' }));
+    const alert = screen.getByRole('alert');
+    expect(field.closest('label')!.parentElement!.contains(alert)).toBe(true);
+    expect(alert.compareDocumentPosition(screen.getByLabelText('Título (opcional)')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('the browser does not replace our message with its own bubble', async () => {
+    await openLinks();
+    expect(screen.getByLabelText('Endereço do link').closest('form')).toHaveAttribute('novalidate');
+  });
+
+  it('in the edit form too', async () => {
+    await openLinks();
+    await addLink('a.com', 'Artigo');
+    await userEvent.click(screen.getByRole('button', { name: 'Editar link Artigo' }));
+    const url = screen.getByLabelText('URL do link');
+    expect(url).toHaveAttribute('type', 'url');
+    expect(url).toBeRequired();
+    await userEvent.clear(url);
+    await userEvent.type(url, 'javascript:1');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar link' }));
+    expect(url).toHaveAttribute('aria-invalid', 'true');
+    expect(url).toHaveAccessibleDescription(/endereço web válido/);
+    expect(url).toHaveFocus();
+  });
+});
+
+describe('messages', () => {
+  it('an error stays until it is closed; an information message goes away by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderApp();
+      // Exporting an empty board is an error message.
+      await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Exportar PNG' }));
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('O quadro está vazio');
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      await userEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Fechar aviso' }));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('information messages still leave after a few seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderApp();
+      const file = new File([JSON.stringify({ type: 'quadro-com-formulas', version: 1, elements: [] })], 'meu.json', { type: 'application/json' });
+      await userEvent.upload(screen.getByLabelText('Abrir arquivo'), file);
+      expect(await screen.findByRole('status')).toHaveTextContent('“meu.json” aberto.');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a file that cannot be opened is an error that stays', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderApp();
+      await userEvent.upload(screen.getByLabelText('Abrir arquivo'), new File(['isto não é JSON'], 'ruim.json', { type: 'application/json' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(/JSON válido/);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
