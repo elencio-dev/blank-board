@@ -111,6 +111,21 @@ export function diamondVertices(b: Bounds): Point[] {
   ];
 }
 
+/** How wide a label may spread inside a shape, or null where it is not wrapped (arrows, frames). */
+export function labelWidth(el: SceneElement): number | null {
+  switch (el.type) {
+    case 'rectangle':
+    case 'cylinder':
+      return Math.max(10, el.width - 16);
+    case 'ellipse':
+      return Math.max(10, el.width * 0.75 - 8);
+    case 'diamond':
+      return Math.max(10, el.width * 0.55 - 8);
+    default:
+      return null;
+  }
+}
+
 /** Where an element's label sits: the middle of a shape, or halfway along an arrow's length. */
 export function anchorOf(el: SceneElement): Point {
   if (el.type === 'frame') return [el.x + el.width / 2, el.y + 18];

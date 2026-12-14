@@ -106,7 +106,7 @@ A renderização usa o MathJax (SVG, sem fontes externas), copiado de `node_modu
 
 ## Limites conhecidos
 
-- Molduras agrupam só ao mover (copiar, apagar e redimensionar a moldura não levam o conteúdo junto); o texto de formas e setas não quebra linha sozinho.
+- Molduras: mover (mouse ou setas do teclado), copiar e duplicar levam o que está inteiro dentro; apagar a moldura mantém o conteúdo, e redimensionar muda só a moldura. O texto de setas não quebra linha sozinho (o das formas quebra e a forma cresce para caber).
 
 - Importar imagem: reconhecimento por heurística (sem aprendizado de máquina). Degradês, setas em S ou muito assimétricas, texto manuscrito e tracejados que passam junto de texto ou de ícones colados na ponta da seta nem sempre são reconhecidos (tracejados retos e curvos soltos, com vãos de até ~48 px, são ligados traço a traço e pela ponta); setas ligadas passam a sair do meio de um lado da forma.
 

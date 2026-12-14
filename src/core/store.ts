@@ -1,8 +1,10 @@
-import { alignElements, distributeElements, type Align, type Axis } from './arrange';
+import { alignElements, distributeElements, frameContents, type Align, type Axis } from './arrange';
 import { detachMoved, reconcileBindings, routeArrow, sideFor } from './binding';
 import { INITIAL_CAMERA, panBy, zoomAt } from './camera';
 import { DEFAULT_STYLE, createElement, hasFont, isShape, newId, randomSeed } from './elements';
-import { DEFAULT_CURVE, ROUND_RADIUS, anchorOf, isCurved } from './geometry';
+import { DEFAULT_CURVE, ROUND_RADIUS, anchorOf, isCurved, labelWidth } from './geometry';
+import { wrapLabel } from './wrap';
+import { DEFAULT_LABEL_SIZE, LINE_HEIGHT } from '../render/text';
 import { MAX_LABEL } from './serialize';
 import type { IconName } from './iconLibrary';
 
@@ -305,13 +307,26 @@ export class EditorStore {
   }
 
   duplicateSelected(): void {
-    const copies = this.cloneForInsert(this.getSelected(), PASTE_OFFSET);
+    const copies = this.cloneForInsert(this.withFrameContents(this.getSelected()), PASTE_OFFSET);
     if (copies.length === 0) return;
-    this.change([...this.state.elements, ...copies], copies.map((c) => c.id));
+    this.change(this.addCopies(copies), copies.map((c) => c.id));
+  }
+
+  /** The selection plus whatever lies inside a selected frame, in board order. */
+  private withFrameContents(selected: readonly SceneElement[]): SceneElement[] {
+    const extra = frameContents(this.state.elements, selected);
+    if (extra.size === 0) return [...selected];
+    const chosen = new Set(selected.map((e) => e.id));
+    return this.state.elements.filter((e) => chosen.has(e.id) || extra.has(e.id));
+  }
+
+  /** New elements go on top, except frames, which go to the back so they never cover what they hold. */
+  private addCopies(copies: readonly SceneElement[]): SceneElement[] {
+    return [...copies.filter((c) => c.type === 'frame'), ...this.state.elements, ...copies.filter((c) => c.type !== 'frame')];
   }
 
   copy(): void {
-    this.clipboard = this.getSelected();
+    this.clipboard = this.withFrameContents(this.getSelected());
     this.pasteCount = 0;
   }
 
@@ -319,7 +334,7 @@ export class EditorStore {
     if (this.clipboard.length === 0) return;
     this.pasteCount += 1;
     const copies = this.cloneForInsert(this.clipboard, PASTE_OFFSET * this.pasteCount);
-    this.change([...this.state.elements, ...copies], copies.map((c) => c.id));
+    this.change(this.addCopies(copies), copies.map((c) => c.id));
     this.set({ tool: 'select' });
   }
 
@@ -335,7 +350,7 @@ export class EditorStore {
 
   nudge(dx: number, dy: number): void {
     if (this.state.selectedIds.length === 0) return;
-    const ids = new Set(this.state.selectedIds);
+    const ids = new Set([...this.state.selectedIds, ...frameContents(this.state.elements, this.getSelected())]);
     const moved = this.state.elements.map((e) => (ids.has(e.id) ? { ...e, x: e.x + dx, y: e.y + dy } : e));
     this.change(detachMoved(moved, ids));
   }
@@ -425,8 +440,25 @@ export class EditorStore {
     if ((el.label ?? '') === label) return;
     this.update([id], (e) => {
       const { label: _old, ...rest } = e as SceneElement & { label?: string };
-      return (label === '' ? rest : { ...rest, label: label.slice(0, MAX_LABEL) }) as SceneElement;
+      if (label === '') return rest as SceneElement;
+      const next = { ...rest, label: label.slice(0, MAX_LABEL) } as SceneElement;
+      return this.growToFit(next);
     });
+  }
+
+  /** A shape too short for its (wrapped) label gets taller; one that is tall enough is left alone. */
+  private growToFit(el: SceneElement): SceneElement {
+    const max = labelWidth(el);
+    const label = (el as { label?: string }).label;
+    if (max === null || !label || el.type === 'frame') return el;
+    const size = (el as { labelSize?: number }).labelSize ?? DEFAULT_LABEL_SIZE;
+    const font = (el as { font?: string }).font;
+    const rows = wrapLabel(label, max, (line) => this.deps.measureText(line, size, font).width).length;
+    const need = Math.ceil(rows * size * LINE_HEIGHT) + 16;
+    // A round or pointed shape holds less text per height, so it needs more room.
+    const factor = el.type === 'ellipse' ? 1.35 : el.type === 'diamond' ? 1.8 : 1;
+    const wanted = Math.ceil(need * factor);
+    return wanted > el.height ? { ...el, y: el.y - (wanted - el.height) / 2, height: wanted } : el;
   }
 
   /** Opens the label editor for a shape or an arrow. */

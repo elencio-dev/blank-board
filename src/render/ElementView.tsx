@@ -3,9 +3,10 @@ import type { FormulaElement, SceneElement } from '../core/types';
 import { rotateTransform } from '../core/rotation';
 import { isMathReady, onMathReady, renderLatex } from './formula';
 import { elementPaths, freehandPath } from './shapes';
-import { anchorOf } from '../core/geometry';
+import { anchorOf, labelWidth } from '../core/geometry';
+import { wrapLabel } from '../core/wrap';
 import { ICONS } from '../core/iconLibrary';
-import { DEFAULT_LABEL_SIZE, LINE_HEIGHT, fontFamilyOf } from './text';
+import { DEFAULT_LABEL_SIZE, LINE_HEIGHT, fontFamilyOf, measureText } from './text';
 
 /** One element as SVG. Used by the board and by the SVG/PNG export, so they always match. */
 export const ElementView = memo(function ElementView({ el }: { el: SceneElement }) {
@@ -121,7 +122,8 @@ function FormulaView({ el }: { el: FormulaElement }) {
 function Label({ el, text }: { el: SceneElement; text: string }) {
   const [cx, cy] = anchorOf(el);
   const size = ('labelSize' in el && typeof el.labelSize === 'number' ? el.labelSize : DEFAULT_LABEL_SIZE) as number;
-  const lines = text.split('\n');
+  const max = labelWidth(el);
+  const lines = max === null ? text.split('\n') : wrapLabel(text, max, (line) => measureText(line, size, (el as { font?: string }).font).width);
   const onStroke = el.type === 'arrow' || el.type === 'line';
   const top = cy - ((lines.length - 1) * size * LINE_HEIGHT) / 2;
   return (

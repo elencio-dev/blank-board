@@ -25,8 +25,8 @@ describe('a diagram like the reference ones can be built and exported with the e
     store.insertIcon('database', [100, 200]);
 
     const { svg } = sceneToSvg(store.getState().elements);
-    expect(svg).toContain('Gateway de borda');
-    expect(svg).toContain('Mosquitto + ponte');
+    expect(svg).toContain('Gateway');
+    expect(svg).toContain('Mosquitto');
     expect(svg).toContain('ESP-NOW');
     expect(svg).toContain('stroke-dasharray');
     expect(svg).toContain('Arial');
