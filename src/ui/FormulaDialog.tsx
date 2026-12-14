@@ -3,6 +3,7 @@ import type { EditorStore } from '../core/store';
 import { isMathReady, renderLatex } from '../render/formula';
 import { SNIPPET_GROUPS } from './snippets';
 import { useDialog } from './useDialog';
+import { tablistKeys } from './keyboardNav';
 import { useEditorState, useMathReady } from './useEditor';
 
 const EXAMPLES = [
@@ -54,14 +55,14 @@ function Dialog({ store, initial, isEdit }: { store: EditorStore; initial: strin
       <div className="modal" role="dialog" aria-modal="true" aria-label={isEdit ? 'Editar fórmula' : 'Nova fórmula'} {...dialog}>
         <h2>{isEdit ? 'Editar fórmula' : 'Nova fórmula'}</h2>
         <p className="hint">Escreva em LaTeX. Ex.: <code>\frac&#123;a&#125;&#123;b&#125;</code>, <code>x^2</code>, <code>\sqrt&#123;x&#125;</code>.</p>
-        <div className="tabs" role="tablist" aria-label="Grupos de atalhos">
+        <div className="tabs" role="tablist" aria-label="Grupos de atalhos" onKeyDown={tablistKeys}>
           {SNIPPET_GROUPS.map((g, i) => (
-            <button key={g.name} type="button" role="tab" aria-selected={group === i} className={group === i ? 'tab active' : 'tab'} onClick={() => setGroup(i)}>
+            <button key={g.name} type="button" role="tab" id={`snippet-tab-${i}`} aria-controls="snippet-panel" aria-selected={group === i} tabIndex={group === i ? 0 : -1} className={group === i ? 'tab active' : 'tab'} onClick={() => setGroup(i)}>
               {g.name}
             </button>
           ))}
         </div>
-        <div className="snippets" role="group" aria-label="Atalhos de fórmula">
+        <div className="snippets" id="snippet-panel" role="tabpanel" aria-labelledby={`snippet-tab-${group}`}>
           {SNIPPET_GROUPS[group]!.items.map((s) => (
             <button key={s.title} type="button" title={s.title} aria-label={s.title} onClick={() => insertAtCursor(s.latex)}>
               {s.label}

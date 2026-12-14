@@ -127,6 +127,32 @@ export class EditorStore {
     this.set({ selectedIds: this.state.elements.map((e) => e.id), tool: 'select' });
   }
 
+  /**
+   * Moves the selection one element forwards or backwards (in drawing order), for Tab and Shift+Tab.
+   * Returns false when there is nowhere to go, so the caller can let the key leave the board.
+   */
+  selectRelative(delta: 1 | -1): boolean {
+    const { elements, selectedIds } = this.state;
+    if (elements.length === 0) return false;
+    const indexes = elements.flatMap((e, i) => (selectedIds.includes(e.id) ? [i] : []));
+    let next: number;
+    if (indexes.length === 0) next = delta === 1 ? 0 : -1;
+    else next = (delta === 1 ? Math.max(...indexes) : Math.min(...indexes)) + delta;
+    if (next < 0 || next >= elements.length) return false;
+    this.set({ selectedIds: [elements[next]!.id], tool: 'select' });
+    return true;
+  }
+
+  /** Opens the selected text or formula for editing (Enter). False when that does not apply. */
+  editSelected(): boolean {
+    const selected = this.getSelected();
+    const el = selected.length === 1 ? selected[0]! : null;
+    if (el?.type === 'text') this.startEdit({ kind: 'text', id: el.id, x: el.x, y: el.y, text: el.text });
+    else if (el?.type === 'formula') this.startEdit({ kind: 'formula', id: el.id, x: el.x, y: el.y, latex: el.latex });
+    else return false;
+    return true;
+  }
+
   getSelected(): SceneElement[] {
     const ids = new Set(this.state.selectedIds);
     return this.state.elements.filter((e) => ids.has(e.id));

@@ -24,7 +24,7 @@ export function LinksPage({ ws }: { ws: WorkspaceStore }) {
   };
 
   return (
-    <main className="links-page">
+    <section className="links-page" id="workspace-panel-links" role="tabpanel" aria-labelledby="workspace-tab-links">
       <div className="links-inner">
         <h2>Links de estudo</h2>
         <p className="muted">Material complementar dos diagramas do workspace “{workspace.name}”.</p>
@@ -71,7 +71,7 @@ export function LinksPage({ ws }: { ws: WorkspaceStore }) {
           </ul>
         )}
       </div>
-    </main>
+    </section>
   );
 }
 

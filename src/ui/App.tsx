@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadWorkspaceData, saveWorkspaceData } from '../core/persist';
 import { Gestures } from '../core/gestures';
 import { parseScene, serializeScene } from '../core/serialize';
@@ -15,6 +15,7 @@ import { PropertiesPanel } from './PropertiesPanel';
 import { handleShortcut } from './shortcuts';
 import { ALL_TOOLS, Toolbar } from './Toolbar';
 import { useDialog } from './useDialog';
+import { useMenu } from './keyboardNav';
 import { useEditorState } from './useEditor';
 import { useWorkspaceState } from './useWorkspaces';
 import { WorkspaceBar } from './WorkspaceBar';
@@ -35,6 +36,8 @@ export function App({ store: given }: { store?: EditorStore }) {
   const wsState = ws.getState();
   const fileInput = useRef<HTMLInputElement>(null);
   const [menu, setMenu] = useState(false);
+  const closeMenu = useCallback(() => setMenu(false), []);
+  const menuKeys = useMenu<HTMLDivElement>(menu, closeMenu);
   const [help, setHelp] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [mathError, setMathError] = useState(false);
@@ -112,11 +115,11 @@ export function App({ store: given }: { store?: EditorStore }) {
       <WorkspaceBar ws={ws} />
 
       <div className="menu-wrap">
-        <button type="button" className="icon-btn" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+        <button type="button" className="icon-btn" aria-label="Menu" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
           <Icon name="menu" />
         </button>
         {menu && (
-          <div className="menu" role="menu">
+          <div className="menu" role="menu" {...menuKeys}>
             <button type="button" role="menuitem" onClick={() => { setMenu(false); actions.open(); }}>Abrir… <kbd>Ctrl+O</kbd></button>
             <button type="button" role="menuitem" onClick={() => { setMenu(false); actions.save(); }}>Salvar em arquivo <kbd>Ctrl+S</kbd></button>
             <button type="button" role="menuitem" onClick={() => exportAs('png')}>Exportar PNG</button>
@@ -175,6 +178,7 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
           ))}
           <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Shift</kbd>+<kbd>Z</kbd> Desfazer / refazer</li>
           <li><kbd>Ctrl</kbd>+<kbd>C</kbd> <kbd>V</kbd> <kbd>D</kbd> Copiar, colar, duplicar</li>
+          <li><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> No quadro: percorrer os elementos · <kbd>Enter</kbd> editar texto ou fórmula · <kbd>Esc</kbd> sair</li>
           <li><kbd>Q</kbd> Manter a ferramenta ativa (cadeado)</li>
           <li><kbd>Delete</kbd> Apagar · <kbd>Setas</kbd> Mover</li>
           <li><kbd>Shift</kbd> Proporção fixa / ângulos de 15°</li>

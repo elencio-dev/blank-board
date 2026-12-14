@@ -4,6 +4,7 @@ import type { Tool } from '../core/types';
 import { Icon } from './icons';
 import { useEditorState } from './useEditor';
 import { useEscape } from './useDismiss';
+import { useMenu } from './keyboardNav';
 
 export const TOOLS: Array<{ tool: Tool; label: string; key: string; digit?: string }> = [
   { tool: 'hand', digit: '2', label: 'Mover o quadro', key: 'H' },
@@ -32,6 +33,7 @@ export function Toolbar({ store }: { store: EditorStore }) {
 
   const closeMore = useCallback(() => setMore(false), []);
   useEscape(more, closeMore);
+  const menuKeys = useMenu<HTMLDivElement>(more, closeMore);
 
   return (
     <div className="toolbar" role="toolbar" aria-label="Ferramentas">
@@ -74,7 +76,7 @@ export function Toolbar({ store }: { store: EditorStore }) {
           <Icon name="more" />
         </button>
         {more && (
-          <div className="menu more-menu" role="menu">
+          <div className="menu more-menu" role="menu" {...menuKeys}>
             {MORE_TOOLS.map((t) => (
               <button
                 key={t.tool}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { WorkspaceStore } from '../core/workspaces';
 import { useEscape } from './useDismiss';
+import { tablistKeys, useMenu } from './keyboardNav';
 import { useDialog } from './useDialog';
 import { useWorkspaceState } from './useWorkspaces';
 
@@ -15,6 +16,7 @@ export function WorkspaceBar({ ws }: { ws: WorkspaceStore }) {
 
   const closeMenu = useCallback(() => setOpen(false), []);
   useEscape(open, closeMenu);
+  const menuKeys = useMenu<HTMLDivElement>(open, closeMenu);
 
   const remove = () => {
     setOpen(false);
@@ -29,7 +31,7 @@ export function WorkspaceBar({ ws }: { ws: WorkspaceStore }) {
           <span aria-hidden="true">▾</span>
         </button>
         {open && (
-          <div className="menu workspace-menu" role="menu">
+          <div className="menu workspace-menu" role="menu" {...menuKeys}>
             {state.workspaces.map((w) => (
               <button
                 key={w.id}
@@ -52,9 +54,9 @@ export function WorkspaceBar({ ws }: { ws: WorkspaceStore }) {
           </div>
         )}
       </div>
-      <div className="workspace-tabs" role="tablist" aria-label="Seções do workspace">
-        <button type="button" role="tab" aria-selected={state.tab === 'board'} onClick={() => ws.setTab('board')}>Quadro</button>
-        <button type="button" role="tab" aria-selected={state.tab === 'links'} onClick={() => ws.setTab('links')}>{`Links (${active.links.length})`}</button>
+      <div className="workspace-tabs" role="tablist" aria-label="Seções do workspace" onKeyDown={tablistKeys}>
+        <button type="button" role="tab" id="workspace-tab-board" aria-controls="workspace-panel-board" aria-selected={state.tab === 'board'} tabIndex={state.tab === 'board' ? 0 : -1} onClick={() => ws.setTab('board')}>Quadro</button>
+        <button type="button" role="tab" id="workspace-tab-links" aria-controls="workspace-panel-links" aria-selected={state.tab === 'links'} tabIndex={state.tab === 'links' ? 0 : -1} onClick={() => ws.setTab('links')}>{`Links (${active.links.length})`}</button>
       </div>
       {dialog && (
         <NameForm

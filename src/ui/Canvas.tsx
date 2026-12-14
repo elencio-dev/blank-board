@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { screenToScene } from '../core/camera';
 import { HANDLES, bendHandlePosition, getBounds, handlePosition } from '../core/geometry';
 import { isLinear } from '../core/elements';
+import { describeElement } from '../core/describe';
 import { MultiTouch } from '../core/touch';
 import { ROTATE_HANDLE_PX, boundsCenter, rotateTransform, selectionAABB } from '../core/rotation';
 import type { Gestures, PointerInfo } from '../core/gestures';
@@ -23,6 +24,17 @@ export function Canvas({ store, gestures }: { store: EditorStore; gestures: Gest
   useMathReady();
   const ref = useRef<SVGSVGElement>(null);
   const space = useRef(false);
+  const onKeyDown = (e: React.KeyboardEvent<SVGSVGElement>) => {
+    if (e.target !== e.currentTarget || store.getState().editing) return;
+    if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      // Tab walks through the elements; past either end it is left alone so the focus can move on.
+      if (store.selectRelative(e.shiftKey ? -1 : 1)) e.preventDefault();
+    } else if (e.key === 'Enter') {
+      if (store.editSelected()) e.preventDefault();
+    } else if (e.key === 'Escape' && store.getState().selectedIds.length === 0) {
+      ref.current?.blur(); // nothing left to clear: leave the board
+    }
+  };
   const touch = useMemo(() => new MultiTouch(store, gestures), [store, gestures]);
   const { camera, elements, selectedIds, marquee, tool, grid, editing } = state;
 
@@ -62,6 +74,7 @@ export function Canvas({ store, gestures }: { store: EditorStore; gestures: Gest
   };
 
   const selected = store.getSelected();
+  const announcement = selected.length === 0 ? '' : selected.length === 1 ? describeElement(selected[0]!, elements) : `${selected.length} elementos selecionados`;
   const box = selectionAABB(selected);
   const bend = selected.length === 1 && !editing ? bendHandlePosition(selected[0]!) : null;
   // Bigger handles for fingers.
@@ -70,11 +83,16 @@ export function Canvas({ store, gestures }: { store: EditorStore; gestures: Gest
   const cursor = space.current ? 'grab' : (CURSORS[tool] ?? 'crosshair');
 
   return (
-    <div className="canvas-wrap">
+    <div className="canvas-wrap" id="workspace-panel-board" role="tabpanel" aria-labelledby="workspace-tab-board">
       <svg
         ref={ref}
         className="canvas"
         data-testid="canvas"
+        role="application"
+        aria-label="Quadro de desenho"
+        aria-describedby="board-help"
+        tabIndex={0}
+        onKeyDown={onKeyDown}
         data-theme={state.theme}
         style={{ cursor, touchAction: 'none' }}
         onPointerDown={(e) => {
@@ -142,6 +160,12 @@ export function Canvas({ store, gestures }: { store: EditorStore; gestures: Gest
           {marquee && <rect x={marquee.x} y={marquee.y} width={marquee.width} height={marquee.height} className="marquee" strokeWidth={1 / camera.zoom} pointerEvents="none" />}
         </g>
       </svg>
+      <p id="board-help" className="sr-only">
+        Tab e Shift+Tab percorrem os elementos. Setas movem o elemento selecionado, Enter edita texto ou fórmula, Delete apaga e Esc limpa a seleção; Esc de novo sai do quadro. Ctrl+A seleciona tudo.
+      </p>
+      <div className="sr-only" aria-live="polite" aria-atomic="true" data-testid="selection-announcer">
+        {announcement}
+      </div>
       <TextEditor store={store} />
     </div>
   );

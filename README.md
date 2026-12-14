@@ -25,6 +25,10 @@ Requer Node 20 ou mais novo.
 
 Cada ferramenta mostra a sua tecla no próprio botão (V, H, R, D, O, A, L, P, T, F, E), e as ações da seleção listam os seus atalhos. Tecle `?` para ver todos.
 
+## Teclado e leitores de tela
+
+O quadro é uma área com nome ("Quadro de desenho") que recebe foco. Com o foco nele, `Tab` e `Shift+Tab` percorrem os elementos na ordem em que foram desenhados (passando do último ou do primeiro, o foco sai do quadro), as setas movem o elemento, `Enter` edita texto e fórmula, `Esc` limpa a seleção e, de novo, sai do quadro. Cada elemento selecionado é anunciado ("Seta de Retângulo para Texto “IV”, 3 de 5"). Os menus abrem com o foco no primeiro item e usam setas, `Home`, `End` e `Esc`; as abas (Quadro/Links e os grupos de fórmulas) seguem o padrão ARIA, com setas, `Home` e `End`.
+
 ## Toque e telas pequenas
 
 Com dois dedos você faz zoom (pinça) e move o quadro; o segundo dedo cancela o que o primeiro tinha começado, sem entrar no desfazer. Um toque duplo edita texto e fórmulas. Em telas de toque, os botões têm pelo menos 44px, e as alças e os traços finos são mais fáceis de acertar com o dedo. Em telas pequenas, o botão de workspace fica na linha do menu, a barra de ferramentas vai para baixo dela e o painel de propriedades começa dobrado (botão "Propriedades"). Não há suporte a caneta com pressão.
