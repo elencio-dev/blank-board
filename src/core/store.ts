@@ -33,7 +33,7 @@ export interface EditorState {
 }
 
 export interface EditorDeps {
-  measureText: (text: string, fontSize: number) => { width: number; height: number };
+  measureText: (text: string, fontSize: number, font?: string) => { width: number; height: number };
   /** `null` when the LaTeX does not render. */
   measureFormula: (latex: string, fontSize: number) => { width: number; height: number } | null;
 }
@@ -193,13 +193,21 @@ export class EditorStore {
     const style = { ...this.state.style, ...patch };
     const selected = this.getSelected();
     if (selected.length === 0) return this.set({ style });
-    const { fontSize, ...visual } = patch;
+    const { fontSize, font, ...visual } = patch;
     const set = new Set(selected.map((e) => e.id));
     const next = this.state.elements.map((e) => {
       if (!set.has(e.id)) return e;
       const updated = { ...e, ...visual } as SceneElement & { strokeStyle?: string };
       if (patch.strokeStyle === 'solid') delete updated.strokeStyle;
-      return fontSize !== undefined && hasFont(e) ? this.refit({ ...updated, fontSize } as SceneElement) : updated;
+      let out: SceneElement = updated;
+      const labelled = 'label' in e && !!e.label;
+      if (font !== undefined && (hasFont(e) || labelled)) {
+        const { font: _gone, ...bare } = out as SceneElement & { font?: string };
+        out = (font === 'sans' ? { ...bare, font: 'sans' } : bare) as SceneElement;
+      }
+      if (fontSize !== undefined && labelled && !hasFont(e)) out = { ...out, labelSize: fontSize } as SceneElement;
+      if (fontSize !== undefined && hasFont(e)) out = { ...out, fontSize } as SceneElement;
+      return (fontSize !== undefined || font !== undefined) && hasFont(e) ? this.refit(out) : out;
     });
     const before = this.state.elements;
     this.set({ style, elements: next, history: record(this.state.history, before) });
@@ -207,7 +215,7 @@ export class EditorStore {
 
   /** Re-measure text and formulas after their content or font size changed. */
   private refit(el: SceneElement): SceneElement {
-    if (el.type === 'text') return { ...el, ...this.deps.measureText(el.text, el.fontSize) };
+    if (el.type === 'text') return { ...el, ...this.deps.measureText(el.text, el.fontSize, el.font) };
     if (el.type === 'formula') return { ...el, ...(this.deps.measureFormula(el.latex, el.fontSize) ?? {}) };
     return el;
   }
@@ -421,11 +429,11 @@ export class EditorStore {
     if (editing.id) {
       const id = editing.id;
       if (empty) this.change(this.state.elements.filter((e) => e.id !== id), []);
-      else this.update([id], (e) => (e.type === 'text' ? { ...e, text, ...this.deps.measureText(text, e.fontSize) } : e));
+      else this.update([id], (e) => (e.type === 'text' ? { ...e, text, ...this.deps.measureText(text, e.fontSize, e.font) } : e));
     } else if (!empty) {
       const el = createElement('text', editing.x, editing.y, this.state.style);
       if (el.type === 'text') {
-        const made = { ...el, text, ...this.deps.measureText(text, el.fontSize) };
+        const made = { ...el, text, ...this.deps.measureText(text, el.fontSize, el.font) };
         this.change([...this.state.elements, made], [made.id]);
       }
     }

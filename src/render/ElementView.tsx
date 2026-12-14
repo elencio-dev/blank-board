@@ -4,7 +4,7 @@ import { rotateTransform } from '../core/rotation';
 import { isMathReady, onMathReady, renderLatex } from './formula';
 import { elementPaths, freehandPath } from './shapes';
 import { anchorOf } from '../core/geometry';
-import { DEFAULT_LABEL_SIZE, FONT_FAMILY, LINE_HEIGHT } from './text';
+import { DEFAULT_LABEL_SIZE, LINE_HEIGHT, fontFamilyOf } from './text';
 
 /** One element as SVG. Used by the board and by the SVG/PNG export, so they always match. */
 export const ElementView = memo(function ElementView({ el }: { el: SceneElement }) {
@@ -40,7 +40,7 @@ function Plain({ el }: { el: SceneElement }) {
           x={el.x}
           y={el.y + el.fontSize}
           fontSize={el.fontSize}
-          fontFamily={FONT_FAMILY}
+          fontFamily={fontFamilyOf(el)}
           fill={el.strokeColor}
           opacity={opacity}
           style={{ whiteSpace: 'pre' }}
@@ -116,7 +116,7 @@ function Label({ el, text }: { el: SceneElement; text: string }) {
       x={cx}
       y={top}
       fontSize={size}
-      fontFamily={FONT_FAMILY}
+      fontFamily={fontFamilyOf(el)}
       fill={el.strokeColor}
       textAnchor="middle"
       dominantBaseline="central"

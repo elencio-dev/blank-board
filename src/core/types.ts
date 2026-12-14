@@ -41,6 +41,10 @@ interface Common {
   opacity: number;
   /** Keeps the hand-drawn wobble stable between renders. */
   seed: number;
+  /** Text, labels: the plain sans-serif font. Absent means the hand-written one. */
+  font?: 'sans';
+  /** Shapes and arrows with a label: its font size. Absent means the default. */
+  labelSize?: number;
   /** Dashed or dotted outline. Absent means solid. */
   strokeStyle?: 'dashed' | 'dotted';
   /** Clockwise rotation in radians around the centre of the box. Absent means 0. */
@@ -105,6 +109,7 @@ export interface Style {
   strokeWidth: number;
   roughness: Roughness;
   strokeStyle: StrokeStyle;
+  font: 'hand' | 'sans';
   opacity: number;
   fontSize: number;
 }

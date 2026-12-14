@@ -6,6 +6,7 @@ export const DEFAULT_STYLE: Style = {
   strokeWidth: 2,
   roughness: 1 as Roughness,
   strokeStyle: 'solid',
+  font: 'hand',
   opacity: 100,
   fontSize: 28,
 };
@@ -36,6 +37,7 @@ export function createElement(type: SceneElement['type'], x: number, y: number, 
     roughness: style.roughness,
     opacity: style.opacity,
     seed: randomSeed(),
+    ...(style.font === 'sans' && (type === 'text' || type === 'rectangle' || type === 'diamond' || type === 'ellipse' || type === 'arrow' || type === 'line') ? { font: 'sans' as const } : {}),
     ...(style.strokeStyle !== 'solid' && style.strokeStyle ? { strokeStyle: style.strokeStyle } : {}),
   };
   switch (type) {

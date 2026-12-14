@@ -97,6 +97,9 @@ function clean(el: SceneElement): SceneElement {
   const labelled = el.type === 'rectangle' || el.type === 'diamond' || el.type === 'ellipse' || el.type === 'arrow' || el.type === 'line';
   if (!labelled || typeof raw.label !== 'string' || raw.label.trim() === '') delete base.label;
   else base.label = raw.label.slice(0, MAX_LABEL);
+  if (raw.font !== 'sans') delete base.font;
+  if (!labelled || !isNumber(raw.labelSize)) delete base.labelSize;
+  else base.labelSize = Math.max(6, Math.min(200, raw.labelSize));
   if (raw.strokeStyle !== 'dashed' && raw.strokeStyle !== 'dotted') delete base.strokeStyle;
   if (el.type !== 'arrow' || !['start', 'both', 'none'].includes(raw.heads as string)) delete base.heads;
   if (el.type === 'arrow') {

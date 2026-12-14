@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { sceneToScreen } from '../core/camera';
 import type { EditorStore } from '../core/store';
-import { DEFAULT_LABEL_SIZE, FONT_FAMILY } from '../render/text';
+import { DEFAULT_LABEL_SIZE, fontFamilyOf } from '../render/text';
 import { useEditorState } from './useEditor';
 
 /** A textarea placed exactly where the text will be. */
@@ -12,17 +12,17 @@ export function TextEditor({ store }: { store: EditorStore }) {
     const [lx, ly] = sceneToScreen(camera, [editing.x, editing.y]);
     const size = (el && 'labelSize' in el && typeof el.labelSize === 'number' ? el.labelSize : DEFAULT_LABEL_SIZE) * camera.zoom;
     const name = el?.type === 'arrow' || el?.type === 'line' ? 'Texto da seta' : 'Texto da forma';
-    return <Box key={editing.id} store={store} initial={editing.text} left={lx} top={ly} fontSize={size} color={el?.strokeColor ?? style.strokeColor} label={name} centered />;
+    return <Box key={editing.id} store={store} initial={editing.text} left={lx} top={ly} fontSize={size} color={el?.strokeColor ?? style.strokeColor} label={name} centered family={el ? fontFamilyOf(el) : undefined} />;
   }
   if (!editing || editing.kind !== 'text') return null;
   const target = editing.id ? elements.find((e) => e.id === editing.id) : null;
   const fontSize = target && target.type === 'text' ? target.fontSize : style.fontSize;
   const color = target ? target.strokeColor : style.strokeColor;
   const [x, y] = sceneToScreen(camera, [editing.x, editing.y]);
-  return <Box key={editing.id ?? 'new'} store={store} initial={editing.text} left={x} top={y} fontSize={fontSize * camera.zoom} color={color} />;
+  return <Box key={editing.id ?? 'new'} store={store} initial={editing.text} left={x} top={y} fontSize={fontSize * camera.zoom} color={color} family={fontFamilyOf(target ?? style)} />;
 }
 
-function Box({ store, initial, left, top, fontSize, color, label, centered }: { store: EditorStore; initial: string; left: number; top: number; fontSize: number; color: string; label?: string; centered?: boolean }) {
+function Box({ store, initial, left, top, fontSize, color, label, centered, family }: { store: EditorStore; initial: string; left: number; top: number; fontSize: number; color: string; label?: string; centered?: boolean; family?: string }) {
   const [value, setValue] = useState(initial);
   const ref = useRef<HTMLTextAreaElement>(null);
   const done = useRef(false);
@@ -43,7 +43,7 @@ function Box({ store, initial, left, top, fontSize, color, label, centered }: { 
       aria-label={label ?? 'Texto do quadro'}
       value={value}
       rows={Math.max(1, value.split('\n').length)}
-      style={{ left, top, fontSize, color, fontFamily: FONT_FAMILY, ...(centered ? { transform: 'translate(-50%, -50%)', textAlign: 'center', minWidth: 80 } : {}) }}
+      style={{ left, top, fontSize, color, fontFamily: family, ...(centered ? { transform: 'translate(-50%, -50%)', textAlign: 'center', minWidth: 80 } : {}) }}
       onChange={(e) => setValue(e.target.value)}
       onBlur={finish}
       onKeyDown={(e) => {

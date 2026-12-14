@@ -23,6 +23,10 @@ const STROKE_STYLES: Array<{ value: StrokeStyle; label: string }> = [
   { value: 'dashed', label: 'Tracejado' },
   { value: 'dotted', label: 'Pontilhado' },
 ];
+const FONT_CHOICES: Array<{ value: 'hand' | 'sans'; label: string }> = [
+  { value: 'hand', label: 'Manuscrita' },
+  { value: 'sans', label: 'Normal' },
+];
 const ARROW_HEADS: Array<{ value: 'end' | 'start' | 'both' | 'none'; label: string }> = [
   { value: 'end', label: 'Fim' },
   { value: 'start', label: 'Início' },
@@ -104,7 +108,10 @@ export function PropertiesPanel({ store }: { store: EditorStore }) {
   const shown = selected[0] ?? state.style;
   const hasFont = selected.length === 0 ? state.tool === 'text' || state.tool === 'formula' : selected.some((e) => e.type === 'text' || e.type === 'formula');
   const fontSize = selected.length === 0 ? state.style.fontSize : ((selected.find((e) => 'fontSize' in e) as { fontSize: number } | undefined)?.fontSize ?? state.style.fontSize);
+  const labelled = selected.some((e) => 'label' in e && !!e.label);
   const noFill = selected.length > 0 && selected.every((e) => ['line', 'arrow', 'freedraw', 'text', 'formula'].includes(e.type));
+  const labelledSize = (selected.find((e) => 'label' in e && !!e.label) as { labelSize?: number } | undefined)?.labelSize ?? 20;
+  const shownSize = hasFont ? fontSize : labelledSize;
   const noFillTool = selected.length === 0 && ['line', 'arrow', 'freedraw', 'text', 'formula'].includes(state.tool);
 
   return (
@@ -140,7 +147,8 @@ export function PropertiesPanel({ store }: { store: EditorStore }) {
       {!hasFont && <Choice label="Espessura" options={WIDTHS} value={shown.strokeWidth} onPick={(v) => store.setStyle({ strokeWidth: v })} />}
       {!hasFont && state.tool !== 'freedraw' && <Choice label="Estilo" options={STYLES} value={shown.roughness} onPick={(v) => store.setStyle({ roughness: v })} />}
       {!hasFont && state.tool !== 'freedraw' && <Choice label="Tipo de traço" options={STROKE_STYLES} value={(shown as { strokeStyle?: StrokeStyle }).strokeStyle ?? 'solid'} onPick={(v) => store.setStyle({ strokeStyle: v })} />}
-      {hasFont && <Choice label="Tamanho" options={FONTS} value={FONTS.reduce((a, b) => (Math.abs(b.value - fontSize) < Math.abs(a.value - fontSize) ? b : a)).value} onPick={(v) => store.setStyle({ fontSize: v })} />}
+      {(hasFont || labelled) && <Choice label="Tamanho" options={FONTS} value={FONTS.reduce((a, b) => (Math.abs(b.value - shownSize) < Math.abs(a.value - shownSize) ? b : a)).value} onPick={(v) => store.setStyle({ fontSize: v })} />}
+      {(hasFont || labelled) && <Choice label="Fonte" options={FONT_CHOICES} value={(selected.find((e) => 'font' in e) as { font?: 'sans' } | undefined)?.font ?? (selected.length === 0 ? state.style.font : 'hand')} onPick={(v) => store.setStyle({ font: v })} />}
       <fieldset>
         <legend>Opacidade</legend>
         <input type="range" min={10} max={100} step={10} value={shown.opacity} aria-label="Opacidade" onChange={(e) => store.setStyle({ opacity: Number(e.target.value) })} />
