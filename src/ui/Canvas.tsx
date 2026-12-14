@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { screenToScene } from '../core/camera';
 import { HANDLES, bendHandlePosition, getBounds, handlePosition } from '../core/geometry';
 import { isLinear } from '../core/elements';
+import { MultiTouch } from '../core/touch';
 import { ROTATE_HANDLE_PX, boundsCenter, rotateTransform, selectionAABB } from '../core/rotation';
 import type { Gestures, PointerInfo } from '../core/gestures';
 import type { EditorStore } from '../core/store';
@@ -22,6 +23,7 @@ export function Canvas({ store, gestures }: { store: EditorStore; gestures: Gest
   useMathReady();
   const ref = useRef<SVGSVGElement>(null);
   const space = useRef(false);
+  const touch = useMemo(() => new MultiTouch(store, gestures), [store, gestures]);
   const { camera, elements, selectedIds, marquee, tool, grid, editing } = state;
 
   useEffect(() => {
@@ -56,13 +58,15 @@ export function Canvas({ store, gestures }: { store: EditorStore; gestures: Gest
   const info = (e: React.PointerEvent | React.MouseEvent): PointerInfo => {
     const rect = ref.current!.getBoundingClientRect();
     const screen: Point = [e.clientX - rect.left, e.clientY - rect.top];
-    return { scene: screenToScene(store.getState().camera, screen), screen, shift: e.shiftKey, button: e.button, space: space.current };
+    return { scene: screenToScene(store.getState().camera, screen), screen, shift: e.shiftKey, button: e.button, space: space.current, pointerType: 'pointerType' in e ? e.pointerType : undefined };
   };
 
   const selected = store.getSelected();
   const box = selectionAABB(selected);
   const bend = selected.length === 1 && !editing ? bendHandlePosition(selected[0]!) : null;
-  const handleSize = 9 / camera.zoom;
+  // Bigger handles for fingers.
+  const coarse = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+  const handleSize = (coarse ? 16 : 9) / camera.zoom;
   const cursor = space.current ? 'grab' : (CURSORS[tool] ?? 'crosshair');
 
   return (
@@ -75,11 +79,11 @@ export function Canvas({ store, gestures }: { store: EditorStore; gestures: Gest
         style={{ cursor, touchAction: 'none' }}
         onPointerDown={(e) => {
           ref.current?.setPointerCapture?.(e.pointerId);
-          gestures.down(info(e));
+          touch.down(e.pointerId, info(e));
         }}
-        onPointerMove={(e) => gestures.move(info(e))}
-        onPointerUp={(e) => gestures.up(info(e))}
-        onPointerCancel={(e) => gestures.up(info(e))}
+        onPointerMove={(e) => touch.move(e.pointerId, info(e))}
+        onPointerUp={(e) => touch.up(e.pointerId, info(e))}
+        onPointerCancel={(e) => touch.up(e.pointerId, info(e))}
         onDoubleClick={(e) => gestures.doubleClick(info(e))}
       >
         {grid && (

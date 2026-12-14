@@ -25,6 +25,10 @@ Requer Node 20 ou mais novo.
 
 Cada ferramenta mostra a sua tecla no próprio botão (V, H, R, D, O, A, L, P, T, F, E), e as ações da seleção listam os seus atalhos. Tecle `?` para ver todos.
 
+## Toque e telas pequenas
+
+Com dois dedos você faz zoom (pinça) e move o quadro; o segundo dedo cancela o que o primeiro tinha começado, sem entrar no desfazer. Um toque duplo edita texto e fórmulas. Em telas de toque, os botões têm pelo menos 44px, e as alças e os traços finos são mais fáceis de acertar com o dedo. Em telas pequenas, o botão de workspace fica na linha do menu, a barra de ferramentas vai para baixo dela e o painel de propriedades começa dobrado (botão "Propriedades"). Não há suporte a caneta com pressão.
+
 ## Barra de ferramentas
 
 No estilo do Excalidraw: cadeado (`Q`, mantém a ferramenta ativa depois de desenhar), mão, seleção, formas, seta, linha, lápis, texto, fórmula, borracha e o menu ⋮ com a seta em ângulo. A letra pequena em cada botão é o atalho.

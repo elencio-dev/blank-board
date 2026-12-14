@@ -363,3 +363,18 @@ describe('toolbar layout (like Excalidraw)', () => {
     expect(screen.getByRole('button', { name: 'Mais ferramentas' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
+
+describe('properties panel on small screens', () => {
+  it('has a button that folds it away and opens it again', async () => {
+    const store = renderApp();
+    store.setTool('rectangle');
+    const panel = await screen.findByRole('complementary', { name: 'Propriedades' });
+    const toggle = within(panel).getByRole('button', { name: 'Propriedades' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(panel).toHaveClass('collapsed');
+    await userEvent.click(toggle);
+    expect(panel).not.toHaveClass('collapsed');
+  });
+});

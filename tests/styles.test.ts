@@ -65,3 +65,60 @@ describe('one class, one meaning', () => {
     expect(readFileSync('src/ui/FormulaDialog.tsx', 'utf8')).toContain('className="tabs"');
   });
 });
+
+function mediaBlock(query: string): string {
+  const start = css.indexOf(`@media ${query}`);
+  expect(start, `@media ${query} must exist`).toBeGreaterThanOrEqual(0);
+  let depth = 0;
+  for (let i = css.indexOf('{', start); i < css.length; i++) {
+    if (css[i] === '{') depth++;
+    if (css[i] === '}' && --depth === 0) return css.slice(css.indexOf('{', start) + 1, i);
+  }
+  throw new Error('unclosed media block');
+}
+
+function rule(block: string, selector: string): string {
+  const escaped = selector.replace(/[.[\]()]/g, '\\$&');
+  const m = block.match(new RegExp(`(?:^|\\n|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`));
+  expect(m, `${selector} must have a rule`).not.toBeNull();
+  return m![1]!;
+}
+
+describe('touch screens', () => {
+  const coarse = mediaBlock('(pointer: coarse)');
+  const size = (decl: string, prop: string) => Number(decl.match(new RegExp(`${prop}:\\s*(\\d+)px`))?.[1] ?? 0);
+
+  for (const selector of ['.tool', '.icon-btn', '.bottom-left .icon-btn', '.zoom', '.help-btn', '.swatch']) {
+    it(`${selector} is at least 44x44px`, () => {
+      const decl = rule(coarse, selector);
+      expect(Math.max(size(decl, 'width'), size(decl, 'min-width'))).toBeGreaterThanOrEqual(44);
+      expect(Math.max(size(decl, 'height'), size(decl, 'min-height'))).toBeGreaterThanOrEqual(44);
+    });
+  }
+
+  for (const selector of ['.choice', '.menu button', '.snippets button', '.link-actions button', '.workspace-tabs button', '.workspace-btn', '.tab', '.action-row']) {
+    it(`${selector} is at least 44px tall`, () => {
+      expect(size(rule(coarse, selector), 'min-height')).toBeGreaterThanOrEqual(44);
+    });
+  }
+});
+
+describe('small screens', () => {
+  const small = mediaBlock('(max-width: 760px)');
+
+  it('the workspace bar shares the top row with the menu button; the toolbar goes below both', () => {
+    const bar = rule(small, '.workspace-bar');
+    const toolbar = rule(small, '.toolbar');
+    expect(bar).toMatch(/top:\s*12px/);
+    expect(bar).toMatch(/left:\s*(5\d|6\d)px/); // to the right of the 40px menu button at left 12
+    expect(Number(toolbar.match(/top:\s*(\d+)px/)![1])).toBeGreaterThanOrEqual(60);
+  });
+
+  it('the properties panel can be folded away so it does not cover the board', () => {
+    expect(small).toMatch(/\.panel\.collapsed/);
+  });
+
+  it('nothing lets the page scroll sideways or bounce', () => {
+    expect(css).toMatch(/overscroll-behavior:\s*none/);
+  });
+});

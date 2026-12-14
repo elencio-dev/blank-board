@@ -1,5 +1,6 @@
 import type { EditorStore } from '../core/store';
 import type { Roughness } from '../core/types';
+import { useState } from 'react';
 import { Icon } from './icons';
 import { useEditorState } from './useEditor';
 
@@ -60,6 +61,8 @@ function Choice<T extends string | number>({ label, options, value, onPick }: { 
 
 export function PropertiesPanel({ store }: { store: EditorStore }) {
   const state = useEditorState(store);
+  // On a small screen the panel starts folded so it does not cover the board.
+  const [open, setOpen] = useState(() => !(typeof window !== 'undefined' && window.matchMedia?.('(max-width: 640px)').matches));
   const selected = store.getSelected();
   const drawing = state.tool !== 'select' && state.tool !== 'hand' && state.tool !== 'eraser';
   if (selected.length === 0 && !drawing) return null;
@@ -72,7 +75,11 @@ export function PropertiesPanel({ store }: { store: EditorStore }) {
   const noFillTool = selected.length === 0 && ['line', 'arrow', 'freedraw', 'text', 'formula'].includes(state.tool);
 
   return (
-    <aside className="panel" aria-label="Propriedades">
+    <aside className={open ? 'panel' : 'panel collapsed'} aria-label="Propriedades">
+      <button type="button" className="panel-toggle" aria-expanded={open} aria-label="Propriedades" onClick={() => setOpen((o) => !o)}>
+        <span>Propriedades</span>
+        <span aria-hidden="true">{open ? '▾' : '▴'}</span>
+      </button>
       <Swatches label="Traço" colors={STROKES} value={shown.strokeColor} onPick={(c) => store.setStyle({ strokeColor: c })} />
       {!noFill && !noFillTool && <Swatches label="Fundo" colors={FILLS} value={shown.backgroundColor} onPick={(c) => store.setStyle({ backgroundColor: c })} />}
       {!hasFont && <Choice label="Espessura" options={WIDTHS} value={shown.strokeWidth} onPick={(v) => store.setStyle({ strokeWidth: v })} />}

@@ -27,6 +27,8 @@ export interface PointerInfo {
   button: number;
   /** Space bar held: drag pans. */
   space?: boolean;
+  /** 'touch' makes handles and thin lines easier to hit. */
+  pointerType?: string;
 }
 
 type Gesture =
@@ -43,6 +45,9 @@ type Gesture =
 
 const HIT_PX = 6;
 const HANDLE_PX = 9;
+// A fingertip is far less exact than a mouse pointer.
+const TOUCH_HIT_PX = 14;
+const TOUCH_HANDLE_PX = 22;
 const MIN_DRAG = 3;
 const SNAP = Math.PI / 12;
 
@@ -51,15 +56,21 @@ const DRAWING = new Set(['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'el
 /** Turns pointer events into editor actions. Knows nothing about React or the DOM. */
 export class Gestures {
   private gesture: Gesture | null = null;
+  private coarse = false;
 
   constructor(private readonly store: EditorStore) {}
+
+  /** Radius (scene units) for grabbing a handle. */
+  private get handleRadius(): number {
+    return (this.coarse ? TOUCH_HANDLE_PX : HANDLE_PX) / this.zoom;
+  }
 
   private get zoom(): number {
     return this.store.getState().camera.zoom;
   }
 
   private topHit(p: Point): SceneElement | undefined {
-    const tolerance = HIT_PX / this.zoom;
+    const tolerance = (this.coarse ? TOUCH_HIT_PX : HIT_PX) / this.zoom;
     const list = this.store.getState().elements;
     for (let i = list.length - 1; i >= 0; i--) if (hitTest(list[i]!, p, tolerance)) return list[i];
     return undefined;
@@ -70,7 +81,7 @@ export class Gestures {
     const selected = this.store.getSelected();
     const el = selected.length === 1 ? selected[0]! : null;
     if (!el || (el.type !== 'arrow' && el.type !== 'line')) return null;
-    const radius = HANDLE_PX / this.zoom;
+    const radius = this.handleRadius;
     const first = el.points[0]!;
     const last = el.points[el.points.length - 1]!;
     if (Math.hypot(p[0] - (el.x + last[0]), p[1] - (el.y + last[1])) <= radius) return { el, which: 'end' };
@@ -83,7 +94,7 @@ export class Gestures {
     if (selected.length !== 1) return null;
     const handle = bendHandlePosition(selected[0]!);
     if (!handle) return null;
-    return Math.hypot(p[0] - handle[0], p[1] - handle[1]) <= HANDLE_PX / this.zoom ? selected[0]! : null;
+    return Math.hypot(p[0] - handle[0], p[1] - handle[1]) <= this.handleRadius ? selected[0]! : null;
   }
 
   private selectionHandle(p: Point): { el: SceneElement; handle: HandleName } | null {
@@ -94,7 +105,9 @@ export class Gestures {
     const b = getBounds(el);
     // The handles turn with the element, so look for the pointer in the element's own frame.
     const local = rotatePoint(p, boundsCenter(b), -angleOf(el));
-    const handle = hitHandle(b, local, HANDLE_PX / this.zoom);
+    // On a small shape a fingertip-sized radius would cover the whole shape: keep the middle for moving it.
+    const radius = Math.min(this.handleRadius, Math.max(HANDLE_PX / this.zoom, Math.min(b.width, b.height) / 3));
+    const handle = hitHandle(b, local, radius);
     return handle ? { el, handle } : null;
   }
 
@@ -103,10 +116,11 @@ export class Gestures {
     const selected = this.store.getSelected();
     if (selected.length !== 1 || isLinear(selected[0]!)) return null;
     const [hx, hy] = rotateHandlePosition(selected[0]!, ROTATE_HANDLE_PX / this.zoom);
-    return Math.hypot(p[0] - hx, p[1] - hy) <= HANDLE_PX / this.zoom ? selected[0]! : null;
+    return Math.hypot(p[0] - hx, p[1] - hy) <= this.handleRadius ? selected[0]! : null;
   }
 
   down(e: PointerInfo): void {
+    this.coarse = e.pointerType === 'touch';
     const { tool, editing } = this.store.getState();
     if (editing) return;
     if (e.button === 1 || tool === 'hand' || e.space) {
@@ -409,6 +423,34 @@ export class Gestures {
     const px = MIN_DRAG / this.zoom;
     if (el.type === 'freedraw') return el.points.length > 1;
     return Math.hypot(b.width, b.height) >= px && (isLinear(el) || (b.width >= 1 && b.height >= 1));
+  }
+
+  /**
+   * Abandons whatever is in progress and puts the board back as it was (a second finger landed, so
+   * this was a pinch, not a stroke). Nothing is added to the undo history.
+   */
+  cancel(): void {
+    const g = this.gesture;
+    this.gesture = null;
+    if (!g) return;
+    switch (g.kind) {
+      case 'draw':
+      case 'endpoint':
+      case 'move':
+      case 'resize':
+      case 'rotate':
+      case 'bend':
+      case 'erase':
+        this.store.setElements(g.before);
+        this.store.setBindHover(null);
+        return;
+      case 'marquee':
+        this.store.setMarquee(null);
+        return;
+      case 'pan':
+      case 'place':
+        return;
+    }
   }
 
   doubleClick(e: PointerInfo): void {
