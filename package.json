@@ -9,15 +9,18 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "preview": "vite preview",
-    "postinstall": "node scripts/copy-mathjax.mjs",
-    "predev": "node scripts/copy-mathjax.mjs",
-    "prebuild": "node scripts/copy-mathjax.mjs"
+    "postinstall": "node scripts/copy-mathjax.mjs && node scripts/copy-ocr.mjs",
+    "predev": "node scripts/copy-mathjax.mjs && node scripts/copy-ocr.mjs",
+    "prebuild": "node scripts/copy-mathjax.mjs && node scripts/copy-ocr.mjs"
   },
   "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/por": "^1.0.0",
     "mathjax": "^3.2.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "roughjs": "^4.6.6"
+    "roughjs": "^4.6.6",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.9.1",

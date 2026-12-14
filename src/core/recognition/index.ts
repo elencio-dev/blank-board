@@ -1,0 +1,198 @@
+import { createElement, newId } from '../elements';
+import type { Binding, Bounds, LinearElement, Point, SceneElement, TextElement } from '../types';
+import { detectLines } from './lines';
+import { linkArrows } from './link';
+import type { OcrEngine } from './ocr';
+import { downscale, inkOf, medianColor, pixelAt, toHex, type Raster } from './raster';
+import { detectShapes } from './shapes';
+import { findTextRegions } from './textRegions';
+import type { Recognition, Suggestion } from './types';
+
+export type { OcrEngine, OcrReading } from './ocr';
+export type { Raster } from './raster';
+export type { Recognition, Suggestion } from './types';
+
+export interface RecognizeOptions {
+  /** Reads text. `null`/absent: only shapes and arrows. */
+  ocr?: OcrEngine | null;
+  /** Where the top-left corner of the image goes in the scene. */
+  origin?: Point;
+  /** How wide the image becomes in the scene. Default: its own width, up to 1200. */
+  width?: number;
+  /** Longest side used for the analysis; bigger images are shrunk. */
+  maxSide?: number;
+  /** > 1 picks up fainter strokes. */
+  sensitivity?: number;
+  /** Real text measure, so labels are sized with the font the board uses. */
+  measureText?: (text: string, fontSize: number) => { width: number; height: number };
+  signal?: AbortSignal;
+  onProgress?: (stage: 'formas' | 'linhas' | 'texto', fraction: number) => void;
+}
+
+const MIN_OCR_CONFIDENCE = 0.5;
+const STROKES = [1, 2, 4];
+const FORMULA_HINT = /[=^_\\√∑∫±×÷≤≥≠≈∞αβγδεθλμπρσφψωΔΣΩ]|\d\/\d/;
+
+const pct = (n: number) => `${Math.round(n * 100)}%`;
+const strokeFor = (px: number) => STROKES.reduce((best, s) => (Math.abs(s - px) < Math.abs(best - px) ? s : best));
+/** Lets the page repaint (progress, cancel button) between heavy stages. */
+const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/**
+ * Looks for the parts of a diagram in a picture: closed shapes, lines and arrows (attached to the
+ * shapes they touch), and text. What it finds are suggestions to review, never a final answer.
+ */
+export async function recognizeDiagram(image: Raster, options: RecognizeOptions = {}): Promise<Recognition> {
+  const { ocr = null, origin = [0, 0], signal, onProgress } = options;
+  const warnings: string[] = [];
+  const check = () => signal?.throwIfAborted();
+
+  const { raster } = downscale(image, options.maxSide ?? 1500);
+  const sceneWidth = options.width ?? Math.min(image.width, 1200);
+  const k = sceneWidth / raster.width;
+  const toScene = (x: number, y: number): Point => [origin[0] + x * k, origin[1] + y * k];
+  const boxToScene = (b: Bounds): Bounds => ({ x: origin[0] + b.x * k, y: origin[1] + b.y * k, width: b.width * k, height: b.height * k });
+  const background: Bounds = { x: origin[0], y: origin[1], width: sceneWidth, height: (sceneWidth * raster.height) / raster.width };
+
+  check();
+  const ink = inkOf(raster, options.sensitivity);
+  const shapes = detectShapes(ink);
+  onProgress?.('formas', 1);
+  await breathe();
+  check();
+
+  const { lines, leftover } = detectLines(ink, shapes);
+  const links = linkArrows(lines, shapes);
+  onProgress?.('linhas', 1);
+  await breathe();
+  check();
+
+  const suggestions: Suggestion[] = [];
+
+  const shapeIds = shapes.map(() => newId());
+  shapes.forEach((s, i) => {
+    const at = toScene(s.x, s.y);
+    const element: SceneElement = {
+      ...createElement(s.type, at[0], at[1]),
+      id: shapeIds[i]!,
+      width: s.width * k,
+      height: s.height * k,
+      strokeColor: s.strokeColor,
+      backgroundColor: s.backgroundColor,
+      strokeWidth: strokeFor(s.strokeWidth * k),
+      roughness: 0,
+    };
+    suggestions.push({
+      id: element.id,
+      element,
+      confidence: s.confidence,
+      source: boxToScene({ x: s.x, y: s.y, width: s.width, height: s.height }),
+      reasons: [`contorno ${pct(s.confidence)} completo`, ...(s.alternatives?.length ? ['também parece ' + s.alternatives.join(' ou ')] : [])],
+      dependsOn: [],
+      ...(s.alternatives?.length ? { alternatives: s.alternatives } : {}),
+    });
+  });
+
+  lines.forEach((line, i) => {
+    const abs = line.points.map((p) => toScene(p[0], p[1]));
+    const [first] = abs;
+    const points: Array<[number, number]> = abs.map((p) => [p[0] - first![0], p[1] - first![1]]);
+    const xs = points.map((p) => p[0]);
+    const ys = points.map((p) => p[1]);
+    const bind = (link: { shape: number; side: Binding['side'] } | null): Binding | null => (link ? { elementId: shapeIds[link.shape]!, side: link.side } : null);
+    const base = createElement(line.arrow ? 'arrow' : 'line', first![0], first![1]) as LinearElement;
+    const element: LinearElement = {
+      ...base,
+      points,
+      width: Math.max(...xs) - Math.min(...xs),
+      height: Math.max(...ys) - Math.min(...ys),
+      strokeColor: line.strokeColor,
+      strokeWidth: strokeFor(line.strokeWidth * k),
+      roughness: 0,
+    };
+    if (line.arrow) {
+      element.startBinding = bind(links[i]!.start);
+      element.endBinding = bind(links[i]!.end);
+      if (line.elbow) {
+        element.elbow = true;
+        if (points.length === 4) {
+          const horizontalFirst = Math.abs(points[1]![0] - points[0]![0]) > Math.abs(points[1]![1] - points[0]![1]);
+          const [along, total] = horizontalFirst ? [points[1]![0], points[3]![0]] : [points[1]![1], points[3]![1]];
+          element.bend = total === 0 ? 0.5 : Math.max(0.05, Math.min(0.95, along / total));
+        }
+      }
+    }
+    const dependsOn = [element.startBinding?.elementId, element.endBinding?.elementId].filter((id): id is string => !!id);
+    const xsAbs = abs.map((p) => p[0]);
+    const ysAbs = abs.map((p) => p[1]);
+    suggestions.push({
+      id: element.id,
+      element,
+      confidence: line.confidence,
+      source: { x: Math.min(...xsAbs), y: Math.min(...ysAbs), width: Math.max(...xsAbs) - Math.min(...xsAbs), height: Math.max(...ysAbs) - Math.min(...ysAbs) },
+      reasons: [
+        line.arrow ? 'ponta de seta num dos extremos' : 'traço sem ponta: linha',
+        ...(line.twoHeaded ? ['pontas nos dois extremos: mantida só a do fim'] : []),
+        ...(line.elbow ? ['só ângulos retos'] : []),
+        ...(line.dashed ? ['tracejada (desenhada contínua)'] : []),
+        ...(dependsOn.length ? [`ligada a ${dependsOn.length === 2 ? 'duas formas' : 'uma forma'}`] : line.arrow ? ['extremos soltos'] : []),
+      ],
+      dependsOn,
+    });
+  });
+
+  // Text: needs the OCR.
+  if (!ocr) {
+    warnings.push('OCR indisponível: só formas e setas foram reconhecidas.');
+  } else {
+    const regions = findTextRegions(leftover, raster.width, raster.height);
+    let dropped = 0;
+    for (let i = 0; i < regions.length; i++) {
+      check();
+      const region = regions[i]!;
+      const reading = await ocr.recognize(raster, region, signal);
+      onProgress?.('texto', (i + 1) / regions.length);
+      const text = reading?.text.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim() ?? '';
+      const meaningful = /[\p{L}\p{N}]/u.test(text) && (reading?.confidence ?? 0) >= MIN_OCR_CONFIDENCE && !(text.length === 1 && (reading?.confidence ?? 0) < 0.8);
+      if (!meaningful) {
+        dropped++;
+        continue;
+      }
+      const lineCount = text.split('\n').length;
+      const area = boxToScene(region);
+      const measure = options.measureText ?? ((t: string, size: number) => ({ width: Math.max(...t.split('\n').map((l) => l.length)) * size * 0.6, height: t.split('\n').length * size * 1.25 }));
+      const byHeight = Math.max(8, Math.round(area.height / lineCount / 0.85));
+      const natural = measure(text, byHeight).width;
+      // Match the width of the original ink, but never stray far from what its height says.
+      const fontSize = Math.round(Math.max(0.7 * byHeight, Math.min(1.3 * byHeight, natural > 0 ? (byHeight * area.width) / natural : byHeight)));
+      const size = measure(text, fontSize);
+
+      const colors = [];
+      for (let y = region.y; y < region.y + region.height; y++)
+        for (let x = region.x; x < region.x + region.width; x++) if (leftover[y * raster.width + x] && (x + y) % 2 === 0) colors.push(pixelAt(raster, x, y));
+      const element: TextElement = {
+        ...(createElement('text', 0, 0) as TextElement),
+        text,
+        fontSize,
+        width: size.width,
+        height: size.height,
+        x: area.x + area.width / 2 - size.width / 2,
+        y: area.y + area.height / 2 - size.height / 2,
+        strokeColor: colors.length ? toHex(medianColor(colors)) : '#1e1e1e',
+      };
+      suggestions.push({
+        id: element.id,
+        element,
+        confidence: reading!.confidence,
+        source: area,
+        reasons: [`texto lido pelo OCR (${pct(reading!.confidence)})`],
+        dependsOn: [],
+        ...(FORMULA_HINT.test(text) ? { alternatives: ['formula' as const] } : {}),
+      });
+    }
+    if (dropped) warnings.push(`${dropped} região(ões) de texto descartada(s): leitura duvidosa ou sem letras.`);
+  }
+  onProgress?.('texto', 1);
+  if (suggestions.length === 0) warnings.push('Nada foi reconhecido. Tente uma imagem com traços escuros sobre fundo claro, ou aumente a sensibilidade.');
+  return { suggestions, background, warnings };
+}

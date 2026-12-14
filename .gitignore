@@ -2,3 +2,4 @@ node_modules
 dist
 public/mathjax-tex-svg.js
 *.log
+public/ocr

@@ -10,6 +10,10 @@ describe('Content-Security-Policy', () => {
     expect(CSP).toContain("connect-src 'self'");
   });
 
+  it('lets the text reader start its worker from our own files only', () => {
+    expect(CSP).toMatch(/worker-src 'self'(;|$)/);
+  });
+
   it('lets the export draw blob and data images', () => {
     expect(CSP).toMatch(/img-src[^;]*blob:/);
     expect(CSP).toMatch(/img-src[^;]*data:/);

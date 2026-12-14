@@ -3,7 +3,7 @@ import type { Plugin } from 'vite';
 /**
  * What the page may load. Scripts only from our own origin (so a `javascript:` link or an injected
  * handler cannot run), no plugins, no base tag, and no network except our own files.
- * Styles allow inline because React and MathJax set inline styles.
+ * The text reader runs in a worker started from our own files. Styles allow inline because React and MathJax set inline styles.
  */
 export const CSP = [
   "default-src 'self'",
@@ -12,6 +12,7 @@ export const CSP = [
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "connect-src 'self'",
+  "worker-src 'self'",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
