@@ -74,7 +74,7 @@ kbd { font: 11px ui-monospace, monospace; background: var(--accent-soft); border
 }
 .panel fieldset { border: 0; padding: 0; margin: 0; }
 .panel legend { font-size: 12px; color: var(--muted); margin-bottom: 6px; padding: 0; }
-.row { display: flex; gap: 6px; flex-wrap: wrap; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
 .swatch { width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border); padding: 0; }
 .swatch.active { outline: 2px solid var(--accent); outline-offset: 1px; }
 .choice { padding: 5px 10px; border: 1px solid var(--border); background: transparent; border-radius: 6px; font-size: 13px; }
@@ -217,13 +217,13 @@ kbd { font: 11px ui-monospace, monospace; background: var(--accent-soft); border
 .import-head .icon-btn { width: 32px; height: 32px; font-size: 20px; line-height: 1; box-shadow: none; }
 .import-progress { display: grid; gap: 8px; }
 .import-progress progress { width: 100%; }
-.import-warning { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--muted-on-soft); font-size: 12px; }
+.import-warning { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--muted-on-soft); font-size: 13px; line-height: 1.4; }
 .suggestion-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 38vh; overflow: auto; }
 .suggestion { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
 .suggestion:hover, .suggestion:focus-within { border-color: var(--accent); }
 .suggestion-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
 .suggestion-why { margin: 0; font-size: 12px; color: var(--muted); }
-.suggestion-actions { display: flex; gap: 6px; }
+.suggestion-actions { display: flex; gap: 8px; }
 .suggestion-actions button { flex: 1; }
 .reference-controls { display: grid; gap: 8px; border-top: 1px solid var(--border); padding-top: 10px; }
 .check { display: flex; gap: 8px; align-items: center; }
@@ -263,3 +263,10 @@ kbd { font: 11px ui-monospace, monospace; background: var(--accent-soft); border
 .import-panel .reference-controls button { justify-self: start; }
 .import-panel input[type='range'] { width: 100%; accent-color: var(--accent); }
 :root[data-theme='dark'] .import-panel button.primary, :root[data-theme='dark'] .import-panel button.primary:hover:not(:disabled) { color: #121212; }
+
+/* Touch: targets of 44px with 8px between them, and 16px fields so phones do not zoom in on focus. */
+@media (pointer: coarse) {
+  .panel .choice { min-height: 44px; padding: 8px 14px; }
+  .panel .swatch { width: 44px; height: 44px; }
+  .import-panel button:not(.icon-btn), .import-panel select, .import-panel input:not([type]) { min-height: 44px; font-size: 16px; }
+}
