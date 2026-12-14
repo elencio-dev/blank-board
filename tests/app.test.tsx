@@ -378,3 +378,36 @@ describe('properties panel on small screens', () => {
     expect(panel).not.toHaveClass('collapsed');
   });
 });
+
+describe('aligning and resizing a group', () => {
+  const rectOf = (id: string, x: number, y: number) => ({ id, type: 'rectangle' as const, x, y, width: 40, height: 40, strokeColor: '#000', backgroundColor: '#ffc9c9', strokeWidth: 2, roughness: 1 as const, opacity: 100, seed: 1 });
+
+  it('shows the align buttons only when two or more are selected, and distribute only for three', async () => {
+    const store = renderApp();
+    store.setElements([rectOf('a', 0, 0), rectOf('b', 100, 50), rectOf('c', 300, 20)]);
+    store.select(['a']);
+    await screen.findByRole('complementary', { name: 'Propriedades' });
+    expect(screen.queryByRole('button', { name: 'Alinhar à esquerda' })).not.toBeInTheDocument();
+    store.select(['a', 'b']);
+    expect(await screen.findByRole('button', { name: 'Alinhar à esquerda' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Distribuir na horizontal' })).toBeDisabled();
+    store.select(['a', 'b', 'c']);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Distribuir na horizontal' })).toBeEnabled());
+  });
+
+  it('aligning with the button moves the shapes', async () => {
+    const store = renderApp();
+    store.setElements([rectOf('a', 0, 0), rectOf('b', 100, 50)]);
+    store.select(['a', 'b']);
+    await userEvent.click(await screen.findByRole('button', { name: 'Alinhar ao topo' }));
+    expect(store.getState().elements.map((e) => e.y)).toEqual([0, 0]);
+  });
+
+  it('draws handles around a group, so it can be stretched', async () => {
+    const store = renderApp();
+    store.setElements([rectOf('a', 0, 0), rectOf('b', 100, 50)]);
+    store.select(['a', 'b']);
+    await screen.findByRole('button', { name: 'Alinhar ao topo' });
+    expect(screen.getByTestId('canvas').querySelectorAll('rect.handle')).toHaveLength(8);
+  });
+});

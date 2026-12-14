@@ -10,7 +10,7 @@ export function boundsCenter(b: Bounds): Point {
 }
 
 /** Centre of the element's own (unrotated) box, which is what it turns around. */
-function centerOf(el: SceneElement): Point {
+export function centerOf(el: SceneElement): Point {
   return boundsCenter(getBounds(el));
 }
 

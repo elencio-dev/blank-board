@@ -1,5 +1,6 @@
 import { normalizeAngle, rotatePoint } from './angle';
 import { BIND_MARGIN_PX, canBind, detachMoved, findBinding, routeArrow, sideFor, sidePoint } from './binding';
+import { scaleElements } from './arrange';
 import { createElement, isLinear } from './elements';
 import { ROTATE_HANDLE_PX, angleOf, boundsCenter, getAABB, rotateHandlePosition, selectionAABB } from './rotation';
 import {
@@ -39,6 +40,7 @@ type Gesture =
   | { kind: 'marquee'; start: Point; additive: boolean; base: readonly string[] }
   | { kind: 'pan'; last: Point }
   | { kind: 'place'; editor: 'text' | 'formula'; at: Point }
+  | { kind: 'groupResize'; ids: ReadonlySet<string>; handle: HandleName; box: Bounds; originals: readonly SceneElement[]; uniform: boolean; before: readonly SceneElement[] }
   | { kind: 'rotate'; id: string; center: Point; before: readonly SceneElement[] }
   | { kind: 'bend'; id: string; before: readonly SceneElement[] }
   | { kind: 'erase'; before: readonly SceneElement[]; last: Point };
@@ -111,6 +113,16 @@ export class Gestures {
     return handle ? { el, handle } : null;
   }
 
+  /** A corner or side handle of the box around several selected elements. */
+  private groupHandleHit(p: Point): { box: Bounds; handle: HandleName } | null {
+    const selected = this.store.getSelected();
+    if (selected.length < 2) return null;
+    const box = selectionAABB(selected)!;
+    const radius = Math.min(this.handleRadius, Math.max(HANDLE_PX / this.zoom, Math.min(box.width, box.height) / 3));
+    const handle = hitHandle(box, p, radius);
+    return handle ? { box, handle } : null;
+  }
+
   /** The turn handle above the selected shape, text or formula. */
   private rotateHandleHit(p: Point): SceneElement | null {
     const selected = this.store.getSelected();
@@ -170,6 +182,14 @@ export class Gestures {
       this.gesture = { kind: 'rotate', id: turn.id, center: boundsCenter(getBounds(turn)), before: state.elements };
       return;
     }
+    const group = this.groupHandleHit(e.scene);
+    if (group) {
+      const originals = this.store.getSelected();
+      // Text, formulas and turned shapes cannot be stretched out of proportion.
+      const uniform = originals.some((el) => el.type === 'text' || el.type === 'formula' || angleOf(el) !== 0);
+      this.gesture = { kind: 'groupResize', ids: new Set(originals.map((x) => x.id)), handle: group.handle, box: group.box, originals, uniform, before: state.elements };
+      return;
+    }
     const bend = this.bendHandleHit(e.scene);
     if (bend) {
       this.gesture = { kind: 'bend', id: bend.id, before: state.elements };
@@ -219,6 +239,8 @@ export class Gestures {
         return this.resizeSelection(g, e);
       case 'rotate':
         return this.rotateTo(g, e);
+      case 'groupResize':
+        return this.resizeGroup(g, e);
       case 'bend':
         return this.moveBend(g, e.scene);
       case 'endpoint':
@@ -325,6 +347,13 @@ export class Gestures {
     g.moved = true;
   }
 
+  private resizeGroup(g: Extract<Gesture, { kind: 'groupResize' }>, e: PointerInfo): void {
+    const target = resizeBounds(g.box, g.handle, e.scene, g.uniform || e.shift);
+    const scaled = new Map(scaleElements(g.originals, g.ids, g.box, target).map((el) => [el.id, el]));
+    const next = this.store.getState().elements.map((el) => scaled.get(el.id) ?? el);
+    this.store.setElements(detachMoved(next, g.ids));
+  }
+
   private rotateTo(g: Extract<Gesture, { kind: 'rotate' }>, e: PointerInfo): void {
     // The handle sits straight above the centre, so "up" is angle 0.
     let angle = Math.atan2(e.scene[1] - g.center[1], e.scene[0] - g.center[0]) + Math.PI / 2;
@@ -385,6 +414,7 @@ export class Gestures {
         if (g.moved) this.store.commit(g.before);
         return;
       case 'resize':
+      case 'groupResize':
       case 'rotate':
       case 'bend':
       case 'erase':
@@ -438,6 +468,7 @@ export class Gestures {
       case 'endpoint':
       case 'move':
       case 'resize':
+      case 'groupResize':
       case 'rotate':
       case 'bend':
       case 'erase':

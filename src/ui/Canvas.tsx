@@ -132,6 +132,11 @@ export function Canvas({ store, gestures }: { store: EditorStore; gestures: Gest
                   <rect key={el.id} x={b.x - 4} y={b.y - 4} width={b.width + 8} height={b.height + 8} className="selection-box" strokeWidth={1 / camera.zoom} transform={rotateTransform(el)} />
                 );
               })}
+              {selected.length > 1 && box &&
+                HANDLES.map((h) => {
+                  const [hx, hy] = handlePosition(box, h);
+                  return <rect key={h} x={hx - handleSize / 2} y={hy - handleSize / 2} width={handleSize} height={handleSize} className="handle" strokeWidth={1 / camera.zoom} />;
+                })}
               {selected.length === 1 && (selected[0]!.type === 'arrow' || selected[0]!.type === 'line') &&
                 [selected[0]!.points[0]!, selected[0]!.points[selected[0]!.points.length - 1]!].map((pt, i) => (
                   <circle key={i} cx={selected[0]!.x + pt[0]} cy={selected[0]!.y + pt[1]} r={handleSize / 1.6} className="handle endpoint" strokeWidth={1 / camera.zoom} />

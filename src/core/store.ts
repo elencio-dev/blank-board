@@ -1,3 +1,4 @@
+import { alignElements, distributeElements, type Align, type Axis } from './arrange';
 import { detachMoved, reconcileBindings } from './binding';
 import { INITIAL_CAMERA, panBy, zoomAt } from './camera';
 import { DEFAULT_STYLE, createElement, hasFont, newId, randomSeed } from './elements';
@@ -211,6 +212,23 @@ export class EditorStore {
     if (this.state.selectedIds.length === 0) return;
     const ids = new Set(this.state.selectedIds);
     this.change(detachMoved(rotateElements(this.state.elements, ids, delta), ids));
+  }
+
+  /** Applies a rearrangement to the selection as one undo step; nothing is recorded if nothing moved. */
+  private arrange(make: (elements: readonly SceneElement[], ids: ReadonlySet<string>) => SceneElement[]): void {
+    const ids = new Set(this.state.selectedIds);
+    const before = this.state.elements;
+    const moved = make(before, ids);
+    if (moved.every((e, i) => e === before[i])) return;
+    this.change(detachMoved(moved, ids));
+  }
+
+  alignSelected(kind: Align): void {
+    this.arrange((els, ids) => alignElements(els, ids, kind));
+  }
+
+  distributeSelected(axis: Axis): void {
+    this.arrange((els, ids) => distributeElements(els, ids, axis));
   }
 
   deleteSelected(): void {

@@ -25,6 +25,10 @@ Requer Node 20 ou mais novo.
 
 Cada ferramenta mostra a sua tecla no próprio botão (V, H, R, D, O, A, L, P, T, F, E), e as ações da seleção listam os seus atalhos. Tecle `?` para ver todos.
 
+## Vários itens de uma vez
+
+Com dois ou mais itens selecionados, o painel mostra **Alinhar** (esquerda, centro, direita, topo, meio e base, usando a caixa em volta do grupo) e **Distribuir** (mesmo espaço entre itens, com 3 ou mais, mantendo o primeiro e o último no lugar). Itens girados são alinhados pela área que ocupam de fato, e as setas coladas acompanham. O grupo também tem alças nas bordas para esticar tudo de uma vez; com texto, fórmula ou item girado no grupo, a proporção é mantida (e com `Shift` sempre).
+
 ## Teclado e leitores de tela
 
 O quadro é uma área com nome ("Quadro de desenho") que recebe foco. Com o foco nele, `Tab` e `Shift+Tab` percorrem os elementos na ordem em que foram desenhados (passando do último ou do primeiro, o foco sai do quadro), as setas movem o elemento, `Enter` edita texto e fórmula, `Esc` limpa a seleção e, de novo, sai do quadro. Cada elemento selecionado é anunciado ("Seta de Retângulo para Texto “IV”, 3 de 5"). Os menus abrem com o foco no primeiro item e usam setas, `Home`, `End` e `Esc`; as abas (Quadro/Links e os grupos de fórmulas) seguem o padrão ARIA, com setas, `Home` e `End`.

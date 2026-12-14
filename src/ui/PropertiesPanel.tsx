@@ -1,3 +1,4 @@
+import type { Align, Axis } from '../core/arrange';
 import type { EditorStore } from '../core/store';
 import type { Roughness } from '../core/types';
 import { useState } from 'react';
@@ -59,6 +60,20 @@ function Choice<T extends string | number>({ label, options, value, onPick }: { 
   );
 }
 
+const ALIGN: Array<{ kind: Align; label: string; icon: 'alignLeft' | 'alignCenterX' | 'alignRight' | 'alignTop' | 'alignCenterY' | 'alignBottom' }> = [
+  { kind: 'left', label: 'Alinhar à esquerda', icon: 'alignLeft' },
+  { kind: 'centerX', label: 'Centralizar na horizontal', icon: 'alignCenterX' },
+  { kind: 'right', label: 'Alinhar à direita', icon: 'alignRight' },
+  { kind: 'top', label: 'Alinhar ao topo', icon: 'alignTop' },
+  { kind: 'centerY', label: 'Centralizar na vertical', icon: 'alignCenterY' },
+  { kind: 'bottom', label: 'Alinhar à base', icon: 'alignBottom' },
+];
+
+const DISTRIBUTE: Array<{ axis: Axis; label: string; icon: 'distributeH' | 'distributeV' }> = [
+  { axis: 'horizontal', label: 'Distribuir na horizontal', icon: 'distributeH' },
+  { axis: 'vertical', label: 'Distribuir na vertical', icon: 'distributeV' },
+];
+
 export function PropertiesPanel({ store }: { store: EditorStore }) {
   const state = useEditorState(store);
   // On a small screen the panel starts folded so it does not cover the board.
@@ -89,6 +104,23 @@ export function PropertiesPanel({ store }: { store: EditorStore }) {
         <legend>Opacidade</legend>
         <input type="range" min={10} max={100} step={10} value={shown.opacity} aria-label="Opacidade" onChange={(e) => store.setStyle({ opacity: Number(e.target.value) })} />
       </fieldset>
+      {selected.length > 1 && (
+        <fieldset>
+          <legend>Alinhar e distribuir</legend>
+          <div className="row">
+            {ALIGN.map((a) => (
+              <button key={a.kind} type="button" className="icon-btn" aria-label={a.label} title={a.label} onClick={() => store.alignSelected(a.kind)}>
+                <Icon name={a.icon} size={18} />
+              </button>
+            ))}
+            {DISTRIBUTE.map((d) => (
+              <button key={d.axis} type="button" className="icon-btn" aria-label={d.label} title={selected.length < 3 ? `${d.label} (precisa de 3 ou mais)` : d.label} disabled={selected.length < 3} onClick={() => store.distributeSelected(d.axis)}>
+                <Icon name={d.icon} size={18} />
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
       {selected.length > 0 && (
         <fieldset>
           <legend>Ações</legend>
