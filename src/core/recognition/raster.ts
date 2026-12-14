@@ -73,7 +73,7 @@ export function downscale(img: Raster, maxSide: number): { raster: Raster; facto
 }
 
 /** The page colour: the commonest colour along the border of the image. */
-function pageColor(img: Raster): Rgb {
+export function pageColor(img: Raster): Rgb {
   const bins = new Map<number, { n: number; sum: [number, number, number] }>();
   const add = (x: number, y: number) => {
     const p = pixelAt(img, x, y);
@@ -97,18 +97,21 @@ function pageColor(img: Raster): Rgb {
 }
 
 /**
- * Marks the pixels that differ enough from the page colour. `sensitivity` > 1 also picks up fainter
+ * Marks the pixels that differ enough from the page colour (or, on a panel, from the panel's). `sensitivity` > 1 also picks up fainter
  * strokes (and more noise); < 1 only the dark ones. Works the same on light and dark pages.
  */
-export function inkOf(img: Raster, sensitivity = 1): Ink {
+export function inkOf(img: Raster, sensitivity = 1, local?: { labels: Int32Array; colors: readonly Rgb[] }): Ink {
   const background = pageColor(img);
   const bgLum = luminance(...background);
+  const panelLum = local?.colors.map((c) => luminance(...c)) ?? [];
   const limit = (0.3 * 255) / sensitivity;
   const mask = new Uint8Array(img.width * img.height);
   for (let y = 0; y < img.height; y++)
     for (let x = 0; x < img.width; x++) {
       const p = pixelAt(img, x, y);
-      if (Math.abs(luminance(...p) - bgLum) > limit) mask[y * img.width + x] = 1;
+      // On a coloured panel, ink is whatever differs from the panel, not from the page.
+      const panel = local ? local.labels[y * img.width + x]! : -1;
+      if (Math.abs(luminance(...p) - (panel >= 0 ? panelLum[panel]! : bgLum)) > limit) mask[y * img.width + x] = 1;
     }
   return { width: img.width, height: img.height, mask, raster: img, background };
 }

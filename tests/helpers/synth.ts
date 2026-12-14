@@ -99,6 +99,18 @@ export class Synth {
     });
   }
 
+  /** A flat colour with no outline: a panel as in infographics. */
+  fillRect(x: number, y: number, w: number, h: number, color: string) {
+    this.paint(x, y, x + w, y + h, color, () => true);
+    return this;
+  }
+
+  fillEllipse(x: number, y: number, w: number, h: number, color: string) {
+    const [a, b] = [w / 2, h / 2];
+    this.paint(x, y, x + w, y + h, color, (px, py) => Math.hypot((px - x - a) / a, (py - y - b) / b) <= 1);
+    return this;
+  }
+
   /** A solid block, standing in for a line of text or an icon. */
   block(x: number, y: number, w: number, h: number, color = '#000000') {
     this.paint(x, y, x + w, y + h, color, () => true);

@@ -3,7 +3,8 @@ import type { Binding, Bounds, LinearElement, Point, SceneElement, TextElement }
 import { detectLines } from './lines';
 import { linkArrows } from './link';
 import type { OcrEngine } from './ocr';
-import { downscale, inkOf, medianColor, pixelAt, toHex, type Raster } from './raster';
+import { findPanels } from './panels';
+import { downscale, inkOf, medianColor, pixelAt, toHex, type Raster, type Rgb } from './raster';
 import { detectShapes } from './shapes';
 import { findTextRegions } from './textRegions';
 import type { Recognition, Suggestion } from './types';
@@ -55,8 +56,16 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
   const background: Bounds = { x: origin[0], y: origin[1], width: sceneWidth, height: (sceneWidth * raster.height) / raster.width };
 
   check();
-  const ink = inkOf(raster, options.sensitivity);
+  const { panels, labels } = findPanels(raster);
+  const ink = inkOf(raster, options.sensitivity, { labels, colors: panels.map((p) => p.color) });
   const shapes = detectShapes(ink);
+  // A panel that is also an outlined shape is the same thing: keep the outlined one.
+  const overlap = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) => {
+    const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+    const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+    return w > 0 && h > 0 ? (w * h) / (a.width * a.height + b.width * b.height - w * h) : 0;
+  };
+  const freePanels = panels.filter((p) => !shapes.some((s) => overlap(p, s) > 0.5));
   onProgress?.('formas', 1);
   await breathe();
   check();
@@ -68,6 +77,21 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
   check();
 
   const suggestions: Suggestion[] = [];
+
+  // Panels first, biggest first: they sit behind everything else.
+  for (const p of freePanels) {
+    const at = toScene(p.x, p.y);
+    const dark = toHex(p.color.map((c) => Math.round(c * 0.75)) as unknown as Rgb);
+    const element: SceneElement = { ...createElement(p.type, at[0], at[1]), width: p.width * k, height: p.height * k, strokeColor: dark, backgroundColor: p.fill, strokeWidth: 1, roughness: 0 };
+    suggestions.push({
+      id: element.id,
+      element,
+      confidence: Math.min(0.9, 0.55 + 0.35 * p.fillRatio),
+      source: boxToScene(p),
+      reasons: [`região de cor uniforme (${p.fill}), sem contorno`],
+      dependsOn: [],
+    });
+  }
 
   const shapeIds = shapes.map(() => newId());
   shapes.forEach((s, i) => {

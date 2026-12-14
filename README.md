@@ -30,6 +30,7 @@ Cada ferramenta mostra a sua tecla no próprio botão (V, H, R, D, O, A, L, P, T
 Menu › **Importar imagem…** (PNG, JPG, WebP, GIF ou BMP, até 20 MB). A imagem entra como **fundo de referência** (opacidade ajustável, pode ser escondida ou removida, uma por workspace, guardada no IndexedDB do navegador) e o app procura nela, **só no seu navegador, sem enviar nada**:
 
 - **formas fechadas** (retângulo, elipse, losango) com cor de traço e de fundo;
+- **painéis de cor sem contorno**, como as faixas e cartões de infográficos (regiões de cor uniforme grandes), e o texto que está sobre eles, mesmo claro sobre escuro;
 - **linhas e setas**, com a ponta no lugar certo, cotovelos de ângulo reto e tracejados, já **coladas nas formas** que tocam;
 - **texto**, lido por OCR (tesseract.js, português e inglês). Textos com símbolos de matemática oferecem "Fórmula" como alternativa.
 
@@ -37,7 +38,7 @@ O resultado são **sugestões**, não desenho pronto: aparecem fantasmas sobre o
 
 O OCR (~5 MB de motor e dados) só é baixado ao importar a primeira imagem, de arquivos próprios em `public/ocr` (copiados por `scripts/copy-ocr.mjs`, como o MathJax). Sem ele o app ainda reconhece formas e setas e avisa.
 
-**O que funciona bem:** diagramas de linhas escuras sobre fundo claro, como fluxogramas e esquemas de blocos. **O que não funciona bem:** infográficos com painéis só de cor (sem contorno), ícones, títulos grandes, setas curvas e fotos. Nesses casos use a imagem como guia e desenhe por cima.
+**O que funciona bem:** diagramas de linhas escuras sobre fundo claro, como fluxogramas e esquemas de blocos. **O que não funciona bem:** ícones (partes deles viram formas soltas), títulos grandes, degradês, setas curvas e fotos. Nesses casos use a imagem como guia e desenhe por cima.
 
 ## Vários itens de uma vez
 
@@ -82,6 +83,6 @@ A renderização usa o MathJax (SVG, sem fontes externas), copiado de `node_modu
 
 ## Limites conhecidos
 
-- Importar imagem: reconhecimento por heurística (sem aprendizado de máquina). Setas curvas, formas só de cor, texto manuscrito e tracejados com vãos maiores que ~8 px não são reconhecidos; setas ligadas passam a sair do meio de um lado da forma.
+- Importar imagem: reconhecimento por heurística (sem aprendizado de máquina). Setas curvas, degradês, texto manuscrito e tracejados com vãos maiores que ~8 px não são reconhecidos; setas ligadas passam a sair do meio de um lado da forma.
 
 - Sem rotação de linhas, setas e desenhos livres (só o botão Girar 90°, que muda os pontos), sem colaboração em tempo real e sem rotas de seta com mais de uma dobra.
