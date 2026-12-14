@@ -17,6 +17,8 @@ export interface LineDetection {
   confidence: number;
   /** Set when the stroke is one smooth arc (then `points` has just its two ends): see `curve` on arrows in the editor. */
   curve?: number;
+  /** Dashed, but the pieces are too uneven for a dash pattern: probably scraps of other things strung together. */
+  irregular?: boolean;
 }
 
 const GAP = 4; // dashes closer than this (px, each side) are read as one line
@@ -54,6 +56,27 @@ function fitCurve(path: readonly Pt[], a: Pt, b: Pt): number | null {
   const curve = (2 * h) / length;
   if (Math.abs(curve) < MIN_CURVE || Math.abs(curve) > MAX_CURVE_FIT || rms > Math.max(2.5, 0.025 * length)) return null;
   return curve;
+}
+
+/**
+ * Is this a dash pattern? Along the path, the pieces of ink and the gaps between them should each be of
+ * about one size. Text and strays strung together give very different pieces.
+ */
+export function evenDashes(hits: readonly boolean[]): boolean {
+  const runs: Array<{ ink: boolean; length: number }> = [];
+  for (const hit of hits) {
+    const last = runs[runs.length - 1];
+    if (last && last.ink === hit) last.length++;
+    else runs.push({ ink: hit, length: 1 });
+  }
+  // The first and last pieces are cut by the ends of the path: judge the ones in between.
+  const middle = runs.slice(1, -1);
+  const spread = (xs: number[]) => {
+    if (xs.length < 2) return 0;
+    const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
+    return mean === 0 ? 0 : Math.sqrt(xs.reduce((a, b) => a + (b - mean) ** 2, 0) / xs.length) / mean;
+  };
+  return spread(middle.filter((r) => r.ink).map((r) => r.length)) <= 0.85 && spread(middle.filter((r) => !r.ink).map((r) => r.length)) <= 0.7;
 }
 
 /** Thins a blob to a 1px skeleton (Zhang-Suen). `m` has a 1px empty margin. */
@@ -211,6 +234,7 @@ export function detectLines(ink: Ink, shapes: readonly ShapeDetection[]): { line
 
     // How much of the path is real ink (a dashed line has gaps).
     let onInk = 0;
+    const hits: boolean[] = [];
     for (const p of raw) {
       let hit = false;
       for (let dy = -2; dy <= 2 && !hit; dy++)
@@ -219,11 +243,13 @@ export function detectLines(ink: Ink, shapes: readonly ShapeDetection[]): { line
           const y = Math.round(p[1]) + dy;
           if (x >= 0 && y >= 0 && x < width && y < height && residual[y * width + x]) hit = true;
         }
+      hits.push(hit);
       if (hit) onInk++;
     }
     const coverage = onInk / raw.length;
     if (coverage < 0.4) continue;
     const dashed = coverage < 0.85;
+    const irregular = dashed && !evenDashes(hits);
 
     // Own ink around the path: its colour, and thickness for a solid line.
     const colors = [] as ReturnType<typeof pixelAt>[];
@@ -277,6 +303,7 @@ export function detectLines(ink: Ink, shapes: readonly ShapeDetection[]): { line
       strokeWidth: stroke,
       strokeColor: toHex(medianColor(colors)),
       dashed,
+      ...(irregular ? { irregular } : {}),
       twoHeaded: headAtStart && headAtEnd,
       confidence: Math.min(0.95, 0.55 + 0.4 * Math.min(1, coverage / 0.9)) - (dashed ? 0.1 : 0),
     });

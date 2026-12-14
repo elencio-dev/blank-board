@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectLines } from '../src/core/recognition/lines';
+import { detectLines, evenDashes } from '../src/core/recognition/lines';
 import { linkArrows } from '../src/core/recognition/link';
 import { inkOf } from '../src/core/recognition/raster';
 import { detectShapes } from '../src/core/recognition/shapes';
@@ -169,5 +169,30 @@ describe('curved arrows', () => {
     const s = new Synth(500, 300).curvedArrow([40, 150], [240, 150], 0.4, { arrow: false }).curvedArrow([240, 150], [440, 150], -0.4);
     const r = run(s);
     expect(r.lines.filter((l) => l.curve !== undefined && l.points.length === 2 && Math.hypot(l.points[1]![0] - l.points[0]![0], l.points[1]![1] - l.points[0]![1]) > 350)).toHaveLength(0);
+  });
+});
+
+describe('dashes that are really something else', () => {
+  const run = (s: Synth) => detectLines(inkOf(s.raster()), []);
+
+  it('a regular dashed arrow is not marked irregular', () => {
+    const r = run(new Synth(400, 200).arrow([[40, 100], [360, 100]], { dash: 6 }));
+    expect(r.lines).toHaveLength(1);
+    expect(r.lines[0]!.dashed).toBe(true);
+    expect(r.lines[0]!.irregular).toBeFalsy();
+  });
+
+  it('a solid arrow is never marked irregular', () => {
+    expect(run(new Synth(400, 200).arrow([[40, 100], [360, 100]])).lines[0]!.irregular).toBeFalsy();
+  });
+
+  it('judges the dash pattern: even pieces pass, scraps of different sizes do not', () => {
+    const pattern = (...runs: number[]) => runs.flatMap((n, i) => Array<boolean>(n).fill(i % 2 === 0));
+    expect(evenDashes(pattern(10, 6, 10, 6, 10, 6, 10, 6, 10))).toBe(true);
+    expect(evenDashes(pattern(8, 5, 12, 6, 9, 5, 11, 7, 10))).toBe(true); // a little jitter is fine
+    expect(evenDashes(pattern(40, 6, 2, 6, 60, 6, 2, 6, 50, 6, 2, 6, 40))).toBe(false);
+    expect(evenDashes(pattern(10, 4, 10, 30, 10, 4, 10, 40, 10))).toBe(false); // gaps all over the place
+    expect(evenDashes(pattern(10, 6, 10))).toBe(true); // too little to judge
+    expect(evenDashes([true, true, true])).toBe(true);
   });
 });

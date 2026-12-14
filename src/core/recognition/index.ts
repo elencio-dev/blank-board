@@ -135,7 +135,8 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
   const loose = (l: (typeof lines)[number]) => Math.hypot(l.points[l.points.length - 1]![0] - l.points[0]![0], l.points[l.points.length - 1]![1] - l.points[0]![1]) < 0.05 * maxSide;
   const allLinks = linkArrows(lines, keptShapes);
   const keepLine = lines.map((l, i) => !(loose(l) && !allLinks[i]!.start && !allLinks[i]!.end));
-  const faintCount = faintPanels.length + (shapes.length - keptShapes.length) + keepLine.filter((k) => !k).length;
+  const faintLine = lines.map((l, i) => !keepLine[i] || !!l.irregular);
+  const faintCount = faintPanels.length + (shapes.length - keptShapes.length) + faintLine.filter(Boolean).length;
   const keptLines = lines;
   const links = allLinks;
   onProgress?.('linhas', 1);
@@ -223,11 +224,12 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
     suggestions.push({
       id: element.id,
       element,
-      confidence: keepLine[i] ? line.confidence : Math.min(FAINT, line.confidence),
+      confidence: faintLine[i] ? Math.min(FAINT, line.confidence) : line.confidence,
       source: { x: Math.min(...xsAbs), y: Math.min(...ysAbs), width: Math.max(...xsAbs) - Math.min(...xsAbs), height: Math.max(...ysAbs) - Math.min(...ysAbs) },
       reasons: [
         line.arrow ? 'ponta de seta num dos extremos' : 'traço sem ponta: linha',
         ...(keepLine[i] ? [] : ['traço curto e solto: possível detalhe de desenho']),
+        ...(line.irregular ? ['tracejado irregular: pode ser texto ou pedaços de outros traços'] : []),
         ...(line.twoHeaded ? ['pontas nos dois extremos: mantida só a do fim'] : []),
         ...(line.elbow ? ['só ângulos retos'] : []),
         ...(line.curve !== undefined ? ['traço em curva suave: seta curva'] : []),
