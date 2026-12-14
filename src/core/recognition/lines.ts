@@ -24,7 +24,6 @@ const MIN_LENGTH = 25;
 const MAX_VERTICES = 6;
 const HEAD_RADIUS = 10;
 const HEAD_RATIO = 1.4;
-const HEAD_ALLOWANCE = 16; // in stroke-widths of area
 const MIN_CURVE = 0.12; // below this sag (share of the length) a stroke is just straight
 const MAX_CURVE_FIT = 1.5;
 const KEEP_AWAY = 8; // ink this close to a line's centre line belongs to it; further is something else (a label)
@@ -178,6 +177,8 @@ export function detectLines(ink: Ink, shapes: readonly ShapeDetection[]): { line
   const widths = shapes.map((s) => s.strokeWidth).sort((a, b) => a - b);
   const typicalStroke = widths.length ? widths[Math.floor(widths.length / 2)]! : 3;
   const maxThickness = 1.5 * (typicalStroke + 2 * GAP);
+  // An arrowhead is a lump about as wide as a few strokes: it adds that much area to a short line.
+  const headAllowance = (5 * typicalStroke + 2 * GAP) ** 2;
 
   const closed = dilate(residual, width, height, GAP);
   const { labels, blobs } = labelInk(closed, width, height);
@@ -197,7 +198,7 @@ export function detectLines(ink: Ink, shapes: readonly ShapeDetection[]): { line
     const raw = longestPath(local, lw, lh).map((p): Pt => [p[0] + blob.x0 - 1, p[1] + blob.y0 - 1]);
     const length = pathLength(raw);
     // Text and icons are fat for their length; an arrowhead adds a fixed lump, which matters on a short arrow.
-    if (length < MIN_LENGTH || blob.area > maxThickness * length + HEAD_ALLOWANCE * (typicalStroke + 2 * GAP)) continue;
+    if (length < MIN_LENGTH || blob.area > maxThickness * length + headAllowance) continue;
 
     let pts = simplify(raw, 2.5);
     // The skeleton of a filled head runs out to one of its corners: that short last leg is not part of the line.
