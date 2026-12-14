@@ -148,6 +148,7 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
       strokeWidth: strokeFor(line.strokeWidth * k),
       roughness: 0,
     };
+    if (line.curve !== undefined) element.curve = line.curve;
     if (line.arrow) {
       element.startBinding = bind(links[i]!.start);
       element.endBinding = bind(links[i]!.end);
@@ -172,6 +173,7 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
         line.arrow ? 'ponta de seta num dos extremos' : 'traço sem ponta: linha',
         ...(line.twoHeaded ? ['pontas nos dois extremos: mantida só a do fim'] : []),
         ...(line.elbow ? ['só ângulos retos'] : []),
+        ...(line.curve !== undefined ? ['traço em curva suave: seta curva'] : []),
         ...(line.dashed ? ['tracejada (desenhada contínua)'] : []),
         ...(dependsOn.length ? [`ligada a ${dependsOn.length === 2 ? 'duas formas' : 'uma forma'}`] : line.arrow ? ['extremos soltos'] : []),
       ],

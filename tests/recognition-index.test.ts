@@ -142,3 +142,19 @@ describe('review helpers', () => {
     expect(changeKind(shape, 'ellipse').element.type).toBe('ellipse');
   });
 });
+
+describe('curved arrows in the full import', () => {
+  it('a curved arrow between two boxes comes as a curved arrow attached to both', async () => {
+    const s = new Synth(600, 300).rect(20, 100, 100, 80).rect(480, 100, 100, 80).curvedArrow([120, 120], [480, 120], 0.3);
+    const r = await recognizeDiagram(s.raster(), { ocr: null, width: 600 });
+    const arrows = r.suggestions.filter((x) => x.element.type === 'arrow');
+    expect(arrows).toHaveLength(1);
+    const el = arrows[0]!.element as { curve?: number; elbow?: boolean; startBinding?: unknown; endBinding?: unknown; points: unknown[] };
+    expect(el.curve).toBeGreaterThan(0.2);
+    expect(el.elbow).toBeUndefined();
+    expect(el.points).toHaveLength(2);
+    expect(el.startBinding).not.toBeNull();
+    expect(el.endBinding).not.toBeNull();
+    expect(arrows[0]!.reasons.join(' ')).toMatch(/curva/);
+  });
+});

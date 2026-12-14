@@ -15,7 +15,7 @@ Requer Node 20 ou mais novo.
 
 ## O que tem
 
-- Ferramentas: selecionar, mover o quadro, retângulo, losango, elipse, seta, linha, **seta em ângulo** (no menu ⋮ da barra, tecla `C`; segue em ângulos retos e muda de direção, e dá para arrastar a bolinha do meio para mover a dobra), lápis, texto, **fórmula** e borracha.
+- Ferramentas: selecionar, mover o quadro, retângulo, losango, elipse, seta, linha, **seta em ângulo** (no menu ⋮ da barra, tecla `C`; segue em ângulos retos e muda de direção, e dá para arrastar a bolinha do meio para mover a dobra), **seta curva** (menu ⋮, tecla `U`; arraste a bolinha do meio para curvar para um lado ou para o outro), lápis, texto, **fórmula** e borracha.
 - Traço à mão (roughjs), com estilos reto, à mão e rabisco; cores de traço e de fundo; espessura; opacidade.
 - Selecionar vários, mover, redimensionar, duplicar, copiar e colar, ordem das camadas, desfazer e refazer.
 - Zoom e movimento do quadro (roda do mouse, Ctrl + roda, Espaço + arrastar), grade e tema escuro.
@@ -27,7 +27,7 @@ Cada ferramenta mostra a sua tecla no próprio botão (V, H, R, D, O, A, L, P, T
 
 ## Importar imagem (diagrama → formas editáveis)
 
-Menu › **Importar imagem…** (PNG, JPG, WebP, GIF ou BMP, até 20 MB). A imagem entra como **fundo de referência** (opacidade ajustável, pode ser escondida ou removida, uma por workspace, guardada no IndexedDB do navegador) e o app procura nela, **só no seu navegador, sem enviar nada**:
+Menu › **Importar imagem…**, ou **arraste a imagem para a tela**, ou **cole com `Ctrl+V`** (um print, por exemplo; sem imagem na área de transferência, `Ctrl+V` cola os elementos copiados como sempre). PNG, JPG, WebP, GIF ou BMP, até 20 MB. A imagem entra como **fundo de referência** (opacidade ajustável, pode ser escondida ou removida, uma por workspace, guardada no IndexedDB do navegador) e o app procura nela, **só no seu navegador, sem enviar nada**:
 
 - **formas fechadas** (retângulo, elipse, losango) com cor de traço e de fundo;
 - **painéis de cor sem contorno**, como as faixas e cartões de infográficos (regiões de cor uniforme grandes), e o texto que está sobre eles, mesmo claro sobre escuro;
@@ -38,7 +38,7 @@ O resultado são **sugestões**, não desenho pronto: aparecem fantasmas sobre o
 
 O OCR (~5 MB de motor e dados) só é baixado ao importar a primeira imagem, de arquivos próprios em `public/ocr` (copiados por `scripts/copy-ocr.mjs`, como o MathJax). Sem ele o app ainda reconhece formas e setas e avisa.
 
-**O que funciona bem:** diagramas de linhas escuras sobre fundo claro, como fluxogramas e esquemas de blocos. **O que não funciona bem:** ícones (partes deles viram formas soltas), títulos grandes, degradês, setas curvas e fotos. Nesses casos use a imagem como guia e desenhe por cima.
+**O que funciona bem:** diagramas de linhas escuras sobre fundo claro, como fluxogramas e esquemas de blocos. **O que não funciona bem:** ícones (formas pequenas sobre painéis e traços curtos soltos são descartados, com aviso; o que sobrar fica para você apagar), títulos grandes, degradês e fotos. Setas e linhas em **arco suave** viram setas curvas; curvas em S ou muito assimétricas ficam de fora. Nesses casos use a imagem como guia e desenhe por cima.
 
 ## Vários itens de uma vez
 
@@ -83,6 +83,6 @@ A renderização usa o MathJax (SVG, sem fontes externas), copiado de `node_modu
 
 ## Limites conhecidos
 
-- Importar imagem: reconhecimento por heurística (sem aprendizado de máquina). Setas curvas, degradês, texto manuscrito e tracejados com vãos maiores que ~8 px não são reconhecidos; setas ligadas passam a sair do meio de um lado da forma.
+- Importar imagem: reconhecimento por heurística (sem aprendizado de máquina). Degradês, setas em S ou muito assimétricas, texto manuscrito e tracejados com vãos maiores que ~8 px não são reconhecidos; setas ligadas passam a sair do meio de um lado da forma.
 
 - Sem rotação de linhas, setas e desenhos livres (só o botão Girar 90°, que muda os pontos), sem colaboração em tempo real e sem rotas de seta com mais de uma dobra.

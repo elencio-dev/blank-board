@@ -15,6 +15,8 @@ export interface LineDetection {
   /** Ink was found at both ends, so the other head was dropped. */
   twoHeaded: boolean;
   confidence: number;
+  /** Set when the stroke is one smooth arc (then `points` has just its two ends): see `curve` on arrows in the editor. */
+  curve?: number;
 }
 
 const GAP = 4; // dashes closer than this (px, each side) are read as one line
@@ -23,7 +25,37 @@ const MAX_VERTICES = 6;
 const HEAD_RADIUS = 10;
 const HEAD_RATIO = 1.4;
 const HEAD_ALLOWANCE = 16; // in stroke-widths of area
+const MIN_CURVE = 0.12; // below this sag (share of the length) a stroke is just straight
+const MAX_CURVE_FIT = 1.5;
 const KEEP_AWAY = 8; // ink this close to a line's centre line belongs to it; further is something else (a label)
+
+/**
+ * Fits the editor's curve (a quadratic whose control point is beside the middle of the chord) to a path:
+ * in the chord's frame that is a parabola, so one least-squares number says how far it bulges.
+ * `curve` is positive to the right of the direction of travel on screen. Null when it does not fit.
+ */
+function fitCurve(path: readonly Pt[], a: Pt, b: Pt): number | null {
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (length < MIN_LENGTH) return null;
+  const ux = (b[0] - a[0]) / length;
+  const uy = (b[1] - a[1]) / length;
+  let num = 0;
+  let den = 0;
+  const samples = path.map((p) => {
+    const s = Math.max(0, Math.min(1, ((p[0] - a[0]) * ux + (p[1] - a[1]) * uy) / length));
+    const v = (p[0] - a[0]) * -uy + (p[1] - a[1]) * ux; // the same side as the editor's normal (−dy, dx)
+    const w = 4 * s * (1 - s);
+    num += v * w;
+    den += w * w;
+    return { v, w };
+  });
+  if (den === 0) return null;
+  const h = num / den;
+  const rms = Math.sqrt(samples.reduce((sum, q) => sum + (q.v - h * q.w) ** 2, 0) / samples.length);
+  const curve = (2 * h) / length;
+  if (Math.abs(curve) < MIN_CURVE || Math.abs(curve) > MAX_CURVE_FIT || rms > Math.max(2.5, 0.025 * length)) return null;
+  return curve;
+}
 
 /** Thins a blob to a 1px skeleton (Zhang-Suen). `m` has a 1px empty margin. */
 function skeletonize(m: Uint8Array, w: number, h: number): void {
@@ -166,6 +198,9 @@ export function detectLines(ink: Ink, shapes: readonly ShapeDetection[]): { line
     // The skeleton of a filled head runs out to one of its corners: that short last leg is not part of the line.
     while (pts.length > 2 && Math.hypot(pts[pts.length - 1]![0] - pts[pts.length - 2]![0], pts[pts.length - 1]![1] - pts[pts.length - 2]![1]) < 10) pts.pop();
     while (pts.length > 2 && Math.hypot(pts[1]![0] - pts[0]![0], pts[1]![1] - pts[0]![1]) < 10) pts.shift();
+    // One smooth arc? Then it is a curved line with two points, not a polyline.
+    const arc = pts.length >= 3 && snapToRightAngles(pts) === null ? fitCurve(raw, pts[0]!, pts[pts.length - 1]!) : null;
+    if (arc !== null) pts = [pts[0]!, pts[pts.length - 1]!];
     if (pts.length > MAX_VERTICES) continue;
 
     // How much of the path is real ink (a dashed line has gaps).
@@ -205,7 +240,8 @@ export function detectLines(ink: Ink, shapes: readonly ShapeDetection[]): { line
     };
     const headAtStart = lump(pts[0]!) > HEAD_RATIO;
     const headAtEnd = lump(pts[pts.length - 1]!) > HEAD_RATIO;
-    if (headAtStart && !headAtEnd) pts = [...pts].reverse();
+    const reversed = headAtStart && !headAtEnd;
+    if (reversed) pts = [...pts].reverse();
     // The skeleton stops short of the real end of a stroke: walk on while there is still ink.
     const extend = (end: Pt, from: Pt): Pt => {
       const len = Math.hypot(end[0] - from[0], end[1] - from[1]) || 1;
@@ -224,8 +260,11 @@ export function detectLines(ink: Ink, shapes: readonly ShapeDetection[]): { line
     pts[0] = extend(pts[0]!, pts[1]!);
     pts[pts.length - 1] = extend(pts[pts.length - 1]!, pts[pts.length - 2]!);
 
-    const snapped = snapToRightAngles(pts);
+    // Fitted again on the final ends (they may have moved a little); turned round, the bulge changes side.
+    const curve = arc === null ? null : fitCurve(raw, pts[0]!, pts[1]!);
+    const snapped = curve === null ? snapToRightAngles(pts) : null;
     lines.push({
+      ...(curve === null ? {} : { curve }),
       points: snapped ?? pts,
       arrow: headAtStart || headAtEnd,
       elbow: snapped !== null,

@@ -114,3 +114,60 @@ describe('linkArrows', () => {
     expect(links[0]).toEqual({ start: null, end: null });
   });
 });
+
+describe('curved arrows', () => {
+  const curveOf = (r: { lines: Array<{ curve?: number }> }) => r.lines[0]?.curve;
+  const run = (s: Synth) => detectLines(inkOf(s.raster()), []);
+
+  it('reads an arc as a two-point arrow with a curve, on either side', () => {
+    const down = run(new Synth(400, 300).curvedArrow([60, 120], [340, 120], 0.35));
+    expect(down.lines).toHaveLength(1);
+    expect(down.lines[0]!.arrow).toBe(true);
+    expect(down.lines[0]!.points).toHaveLength(2);
+    expect(down.lines[0]!.elbow).toBe(false);
+    expect(curveOf(down)!).toBeGreaterThan(0.3);
+    expect(curveOf(down)!).toBeLessThan(0.4);
+    const up = run(new Synth(400, 300).curvedArrow([60, 200], [340, 200], -0.35));
+    expect(curveOf(up)!).toBeLessThan(-0.3);
+  });
+
+  it('keeps the sign when the head is at the start (the line is turned round)', () => {
+    const r = run(new Synth(400, 300).curvedArrow([340, 120], [60, 120], 0.35, { arrow: false, tail: true }));
+    // Drawn right-to-left with the head at the left end: travelling left→right it bulges the other way round.
+    expect(r.lines[0]!.arrow).toBe(true);
+    expect(r.lines[0]!.points[0]![0]).toBeLessThan(r.lines[0]!.points[1]![0] + 1);
+    expect(Math.abs(curveOf(r)!)).toBeGreaterThan(0.3);
+  });
+
+  it('works on a diagonal arc too', () => {
+    const r = run(new Synth(400, 400).curvedArrow([60, 60], [330, 300], 0.3));
+    expect(curveOf(r)!).toBeGreaterThan(0.25);
+  });
+
+  it('a curve without a head is a curved line', () => {
+    const r = run(new Synth(400, 300).curvedArrow([60, 120], [340, 120], 0.35, { arrow: false }));
+    expect(r.lines).toHaveLength(1);
+    expect(r.lines[0]!.arrow).toBe(false);
+    expect(curveOf(r)!).toBeGreaterThan(0.3);
+  });
+
+  it('a straight arrow has no curve', () => {
+    expect(curveOf(run(new Synth(400, 300).arrow([[60, 150], [340, 150]])))).toBeUndefined();
+  });
+
+  it('a slight sag (under 12% of the length) is still a straight arrow', () => {
+    expect(curveOf(run(new Synth(400, 300).curvedArrow([60, 150], [340, 150], 0.05)))).toBeUndefined();
+  });
+
+  it('a right-angle arrow is an elbow, not a curve', () => {
+    const r = run(new Synth(400, 300).arrow([[60, 60], [60, 220], [300, 220]]));
+    expect(r.lines[0]!.elbow).toBe(true);
+    expect(curveOf(r)).toBeUndefined();
+  });
+
+  it('a wavy line (S shape) is not squeezed into one curve', () => {
+    const s = new Synth(500, 300).curvedArrow([40, 150], [240, 150], 0.4, { arrow: false }).curvedArrow([240, 150], [440, 150], -0.4);
+    const r = run(s);
+    expect(r.lines.filter((l) => l.curve !== undefined && l.points.length === 2 && Math.hypot(l.points[1]![0] - l.points[0]![0], l.points[1]![1] - l.points[0]![1]) > 350)).toHaveLength(0);
+  });
+});
