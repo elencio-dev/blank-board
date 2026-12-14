@@ -194,7 +194,8 @@ export class EditorStore {
     const set = new Set(selected.map((e) => e.id));
     const next = this.state.elements.map((e) => {
       if (!set.has(e.id)) return e;
-      const updated = { ...e, ...visual } as SceneElement;
+      const updated = { ...e, ...visual } as SceneElement & { strokeStyle?: string };
+      if (patch.strokeStyle === 'solid') delete updated.strokeStyle;
       return fontSize !== undefined && hasFont(e) ? this.refit({ ...updated, fontSize } as SceneElement) : updated;
     });
     const before = this.state.elements;

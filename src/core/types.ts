@@ -25,6 +25,8 @@ export interface Binding {
 
 export type Roughness = 0 | 1 | 2;
 
+export type StrokeStyle = 'solid' | 'dashed' | 'dotted';
+
 interface Common {
   id: string;
   x: number;
@@ -39,6 +41,8 @@ interface Common {
   opacity: number;
   /** Keeps the hand-drawn wobble stable between renders. */
   seed: number;
+  /** Dashed or dotted outline. Absent means solid. */
+  strokeStyle?: 'dashed' | 'dotted';
   /** Clockwise rotation in radians around the centre of the box. Absent means 0. */
   angle?: number;
 }
@@ -94,6 +98,7 @@ export interface Style {
   backgroundColor: string;
   strokeWidth: number;
   roughness: Roughness;
+  strokeStyle: StrokeStyle;
   opacity: number;
   fontSize: number;
 }

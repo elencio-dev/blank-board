@@ -58,7 +58,7 @@ function Plain({ el }: { el: SceneElement }) {
       return (
         <g opacity={opacity} strokeLinecap="round" strokeLinejoin="round">
           {elementPaths(el).map((p, i) => (
-            <path key={i} d={p.d} stroke={p.stroke} strokeWidth={p.strokeWidth} fill={p.fill} />
+            <path key={i} d={p.d} stroke={p.stroke} strokeWidth={p.strokeWidth} fill={p.fill} strokeDasharray={p.dash} />
           ))}
         </g>
       );

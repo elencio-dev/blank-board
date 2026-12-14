@@ -5,6 +5,7 @@ export const DEFAULT_STYLE: Style = {
   backgroundColor: 'transparent',
   strokeWidth: 2,
   roughness: 1 as Roughness,
+  strokeStyle: 'solid',
   opacity: 100,
   fontSize: 28,
 };
@@ -35,6 +36,7 @@ export function createElement(type: SceneElement['type'], x: number, y: number, 
     roughness: style.roughness,
     opacity: style.opacity,
     seed: randomSeed(),
+    ...(style.strokeStyle !== 'solid' && style.strokeStyle ? { strokeStyle: style.strokeStyle } : {}),
   };
   switch (type) {
     case 'rectangle':

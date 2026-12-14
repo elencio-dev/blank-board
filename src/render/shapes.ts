@@ -8,6 +8,8 @@ export interface PathSpec {
   stroke: string;
   strokeWidth: number;
   fill: string;
+  /** stroke-dasharray, for dashed and dotted outlines. */
+  dash?: string;
 }
 
 const generator = rough.generator();
@@ -54,6 +56,14 @@ export function freehandPath(points: readonly Point[]): string {
   return `${d} L ${last[0]} ${last[1]}`;
 }
 
+/** Dash pattern for the outline, scaled to the stroke width. Dots rely on round line caps. */
+function dashPattern(el: SceneElement): string | undefined {
+  const w = el.strokeWidth;
+  if (el.strokeStyle === 'dashed') return `${4 * w + 4} ${3 * w + 3}`;
+  if (el.strokeStyle === 'dotted') return `0.1 ${2 * w + 3}`;
+  return undefined;
+}
+
 function toSpecs(drawable: ReturnType<typeof generator.line>): PathSpec[] {
   return generator.toPaths(drawable).map((p) => ({ d: p.d, stroke: p.stroke, strokeWidth: p.strokeWidth, fill: p.fill ?? 'none' }));
 }
@@ -69,6 +79,7 @@ export function elementPaths(el: SceneElement): PathSpec[] {
   if (cached) return cached;
   const o = options(el);
   let specs: PathSpec[] = [];
+  let bodyCount = Infinity; // an arrow's head stays solid
   switch (el.type) {
     case 'rectangle': {
       const r = Math.min(el.radius ?? 0, el.width / 2, el.height / 2);
@@ -89,6 +100,7 @@ export function elementPaths(el: SceneElement): PathSpec[] {
       const through: [number, number] = control ? [el.x + control[0], el.y + control[1]] : [0, 0];
       const [from, to] = [abs[0]!, abs[abs.length - 1]!];
       specs = bent ? toSpecs(generator.path(`M ${from[0]} ${from[1]} Q ${through[0]} ${through[1]} ${to[0]} ${to[1]}`, { ...o, fill: undefined })) : toSpecs(generator.linearPath(abs, { ...o, fill: undefined }));
+      bodyCount = specs.length;
       if (el.type === 'arrow') {
         // A curve ends going in the direction from its control point, not from the other end.
         for (const head of arrowHead(bent ? [through, to] : abs)) specs.push(...toSpecs(generator.linearPath(head.map((p): [number, number] => [p[0], p[1]]), { ...o, fill: undefined })));
@@ -98,6 +110,8 @@ export function elementPaths(el: SceneElement): PathSpec[] {
     default:
       specs = [];
   }
+  const dash = dashPattern(el);
+  if (dash) specs = specs.map((p, i) => (i < bodyCount && p.fill === 'none' ? { ...p, dash } : p));
   cache.set(el, specs);
   return specs;
 }

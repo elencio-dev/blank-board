@@ -91,6 +91,7 @@ function clean(el: SceneElement): SceneElement {
     if (!isNumber(radius) || radius <= 0) delete base.radius;
     else base.radius = Math.min(radius, Math.min(el.width, el.height) / 2);
   } else delete base.radius;
+  if (raw.strokeStyle !== 'dashed' && raw.strokeStyle !== 'dotted') delete base.strokeStyle;
   if (el.type === 'arrow') {
     base.startBinding = safeBinding(raw.startBinding);
     base.endBinding = safeBinding(raw.endBinding);

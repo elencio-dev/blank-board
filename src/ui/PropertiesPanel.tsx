@@ -1,7 +1,7 @@
 import type { Align, Axis } from '../core/arrange';
 import type { EditorStore } from '../core/store';
 import { isCurved } from '../core/geometry';
-import type { Roughness, SceneElement } from '../core/types';
+import type { Roughness, SceneElement, StrokeStyle } from '../core/types';
 import { useState } from 'react';
 import { Icon } from './icons';
 import { useEditorState } from './useEditor';
@@ -17,6 +17,11 @@ const STYLES: Array<{ value: Roughness; label: string }> = [
   { value: 0, label: 'Reto' },
   { value: 1, label: 'À mão' },
   { value: 2, label: 'Rabisco' },
+];
+const STROKE_STYLES: Array<{ value: StrokeStyle; label: string }> = [
+  { value: 'solid', label: 'Sólido' },
+  { value: 'dashed', label: 'Tracejado' },
+  { value: 'dotted', label: 'Pontilhado' },
 ];
 const ARROW_KINDS: Array<{ value: 'straight' | 'elbow' | 'curve'; label: string }> = [
   { value: 'straight', label: 'Reta' },
@@ -114,6 +119,7 @@ export function PropertiesPanel({ store }: { store: EditorStore }) {
       )}
       {!hasFont && <Choice label="Espessura" options={WIDTHS} value={shown.strokeWidth} onPick={(v) => store.setStyle({ strokeWidth: v })} />}
       {!hasFont && state.tool !== 'freedraw' && <Choice label="Estilo" options={STYLES} value={shown.roughness} onPick={(v) => store.setStyle({ roughness: v })} />}
+      {!hasFont && state.tool !== 'freedraw' && <Choice label="Tipo de traço" options={STROKE_STYLES} value={(shown as { strokeStyle?: StrokeStyle }).strokeStyle ?? 'solid'} onPick={(v) => store.setStyle({ strokeStyle: v })} />}
       {hasFont && <Choice label="Tamanho" options={FONTS} value={FONTS.reduce((a, b) => (Math.abs(b.value - fontSize) < Math.abs(a.value - fontSize) ? b : a)).value} onPick={(v) => store.setStyle({ fontSize: v })} />}
       <fieldset>
         <legend>Opacidade</legend>
