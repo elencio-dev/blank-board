@@ -2,7 +2,7 @@ import { alignElements, distributeElements, type Align, type Axis } from './arra
 import { detachMoved, reconcileBindings, routeArrow, sideFor } from './binding';
 import { INITIAL_CAMERA, panBy, zoomAt } from './camera';
 import { DEFAULT_STYLE, createElement, hasFont, newId, randomSeed } from './elements';
-import { DEFAULT_CURVE, isCurved } from './geometry';
+import { DEFAULT_CURVE, ROUND_RADIUS, isCurved } from './geometry';
 import { rotateElements } from './rotation';
 import { emptyHistory, record, redo as redoHistory, undo as undoHistory, type History } from './history';
 import type { Binding, Bounds, Camera, Point, SceneElement, Style, Tool } from './types';
@@ -246,6 +246,23 @@ export class EditorStore {
       const last = el.points[el.points.length - 1]!;
       const shaped = kind === 'elbow' ? { ...rest, elbow: true } : kind === 'curve' ? { ...rest, curve: DEFAULT_CURVE } : rest;
       return routeArrow(shaped, [el.x + first[0], el.y + first[1]], [el.x + last[0], el.y + last[1]], { startSide: sideFor(before, el.startBinding), endSide: sideFor(before, el.endBinding) });
+    });
+    if (next.every((e, i) => e === before[i])) return;
+    this.change(next);
+  }
+
+  /** Rounds (or squares) the corners of the selected rectangles. */
+  setCornerRadius(round: boolean): void {
+    const ids = new Set(this.state.selectedIds);
+    const before = this.state.elements;
+    const next = before.map((el) => {
+      if (!ids.has(el.id) || el.type !== 'rectangle') return el;
+      if (!round) {
+        if (!('radius' in el)) return el;
+        const { radius, ...rest } = el;
+        return rest;
+      }
+      return el.radius ? el : { ...el, radius: ROUND_RADIUS };
     });
     if (next.every((e, i) => e === before[i])) return;
     this.change(next);

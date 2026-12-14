@@ -173,6 +173,9 @@ export function handlePosition(b: Bounds, handle: HandleName): Point {
   return [x, y];
 }
 
+/** How round the corners are when the user asks for rounded ones (limited to half the short side). */
+export const ROUND_RADIUS = 24;
+
 export function hitHandle(b: Bounds, p: Point, radius: number): HandleName | null {
   for (const handle of HANDLES) {
     const [hx, hy] = handlePosition(b, handle);

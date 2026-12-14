@@ -117,6 +117,17 @@ export function PropertiesPanel({ store }: { store: EditorStore }) {
           onPick={(kind) => store.setArrowKind(kind)}
         />
       )}
+      {selected.some((e) => e.type === 'rectangle') && (
+        <Choice
+          label="Cantos"
+          options={[
+            { value: 'square', label: 'Retos' },
+            { value: 'round', label: 'Arredondados' },
+          ]}
+          value={((selected.find((e) => e.type === 'rectangle') as { radius?: number }).radius ?? 0) > 0 ? 'round' : 'square'}
+          onPick={(v) => store.setCornerRadius(v === 'round')}
+        />
+      )}
       {!hasFont && <Choice label="Espessura" options={WIDTHS} value={shown.strokeWidth} onPick={(v) => store.setStyle({ strokeWidth: v })} />}
       {!hasFont && state.tool !== 'freedraw' && <Choice label="Estilo" options={STYLES} value={shown.roughness} onPick={(v) => store.setStyle({ roughness: v })} />}
       {!hasFont && state.tool !== 'freedraw' && <Choice label="Tipo de traço" options={STROKE_STYLES} value={(shown as { strokeStyle?: StrokeStyle }).strokeStyle ?? 'solid'} onPick={(v) => store.setStyle({ strokeStyle: v })} />}
