@@ -66,6 +66,8 @@ export interface LinearElement extends Common {
   curve?: number;
   /** Where the middle segment of an elbow arrow sits between start (0) and end (1). */
   bend?: number;
+  /** Arrows only: where the arrowheads are. Absent means one at the end. */
+  heads?: 'start' | 'both' | 'none';
   /** Arrows only: the shapes the ends are attached to. They follow when the shapes move. */
   startBinding?: Binding | null;
   endBinding?: Binding | null;

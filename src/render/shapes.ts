@@ -103,7 +103,10 @@ export function elementPaths(el: SceneElement): PathSpec[] {
       bodyCount = specs.length;
       if (el.type === 'arrow') {
         // A curve ends going in the direction from its control point, not from the other end.
-        for (const head of arrowHead(bent ? [through, to] : abs)) specs.push(...toSpecs(generator.linearPath(head.map((p): [number, number] => [p[0], p[1]]), { ...o, fill: undefined })));
+        const heads = (el as LinearElement).heads;
+        const drawHead = (head: Point[]) => specs.push(...toSpecs(generator.linearPath(head.map((p): [number, number] => [p[0], p[1]]), { ...o, fill: undefined })));
+        if (heads !== 'start' && heads !== 'none') for (const head of arrowHead(bent ? [through, to] : abs)) drawHead(head);
+        if (heads === 'start' || heads === 'both') for (const head of arrowHead(bent ? [through, from] : [...abs].reverse())) drawHead(head);
       }
       break;
     }

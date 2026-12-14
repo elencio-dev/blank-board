@@ -23,6 +23,12 @@ const STROKE_STYLES: Array<{ value: StrokeStyle; label: string }> = [
   { value: 'dashed', label: 'Tracejado' },
   { value: 'dotted', label: 'Pontilhado' },
 ];
+const ARROW_HEADS: Array<{ value: 'end' | 'start' | 'both' | 'none'; label: string }> = [
+  { value: 'end', label: 'Fim' },
+  { value: 'start', label: 'Início' },
+  { value: 'both', label: 'Ambas' },
+  { value: 'none', label: 'Nenhuma' },
+];
 const ARROW_KINDS: Array<{ value: 'straight' | 'elbow' | 'curve'; label: string }> = [
   { value: 'straight', label: 'Reta' },
   { value: 'elbow', label: 'Em ângulo' },
@@ -116,6 +122,9 @@ export function PropertiesPanel({ store }: { store: EditorStore }) {
           value={arrowKindOf(selected.find((e) => e.type === 'arrow')!)}
           onPick={(kind) => store.setArrowKind(kind)}
         />
+      )}
+      {selected.some((e) => e.type === 'arrow') && (
+        <Choice label="Pontas" options={ARROW_HEADS} value={(selected.find((e) => e.type === 'arrow') as { heads?: 'end' | 'start' | 'both' | 'none' }).heads ?? 'end'} onPick={(v) => store.setArrowHeads(v)} />
       )}
       {selected.some((e) => e.type === 'rectangle') && (
         <Choice

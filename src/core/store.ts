@@ -251,6 +251,20 @@ export class EditorStore {
     this.change(next);
   }
 
+  /** Where the selected arrows have their heads: the end (the default), the start, both or none. */
+  setArrowHeads(heads: 'end' | 'start' | 'both' | 'none'): void {
+    const ids = new Set(this.state.selectedIds);
+    const before = this.state.elements;
+    const next = before.map((el) => {
+      if (!ids.has(el.id) || el.type !== 'arrow') return el;
+      const { heads: current, ...rest } = el;
+      if ((current ?? 'end') === heads) return el;
+      return heads === 'end' ? rest : { ...rest, heads };
+    });
+    if (next.every((e, i) => e === before[i])) return;
+    this.change(next);
+  }
+
   /** Rounds (or squares) the corners of the selected rectangles. */
   setCornerRadius(round: boolean): void {
     const ids = new Set(this.state.selectedIds);
