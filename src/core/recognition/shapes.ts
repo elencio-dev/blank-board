@@ -17,6 +17,8 @@ export interface ShapeDetection {
   confidence: number;
   /** Other shapes that fit almost as well (an ellipse and a rounded rectangle can look alike). */
   alternatives?: ShapeType[];
+  /** Rectangles with round corners: the radius, in pixels. Absent when the corners are square. */
+  radius?: number;
   /** The page inside the outline. */
   inside: { x: number; y: number; width: number; height: number };
 }
@@ -122,6 +124,34 @@ function dropLetterRuns(shapes: ShapeDetection[], longestSide: number): ShapeDet
   return shapes.filter((s) => !drop.has(s));
 }
 
+/**
+ * How round the corners of a rectangle are. Along each diagonal the outline of a rounded corner sits at
+ * r·(√2−1) from the sharp corner; the stroke is measured by where its ink starts and stops on that line.
+ */
+export function cornerRadius(ink: Ink, x: number, y: number, w: number, h: number, stroke: number): number {
+  const { width, height, mask } = ink;
+  const limit = Math.min(w, h) / 2;
+  const radii: number[] = [];
+  for (const [cx, cy, sx, sy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]] as const) {
+    let first = -1;
+    let last = -1;
+    for (let d = 0; d <= limit * Math.SQRT2; d += 0.5) {
+      const px = Math.round(cx + (sx * d) / Math.SQRT2);
+      const py = Math.round(cy + (sy * d) / Math.SQRT2);
+      const on = px >= 0 && py >= 0 && px < width && py < height && mask[py * width + px] === 1;
+      if (on && first < 0) first = d;
+      if (on) last = d;
+      else if (first >= 0) break;
+    }
+    if (first < 0) return 0;
+    radii.push(((first + last) / 2) / (Math.SQRT2 - 1));
+  }
+  radii.sort((a, b) => a - b);
+  const mid = (radii[1]! + radii[2]!) / 2;
+  const agree = radii.filter((r) => Math.abs(r - mid) <= 0.3 * mid).length;
+  return agree >= 3 && mid >= 3 * stroke && mid <= limit * 1.05 ? Math.round(mid) : 0;
+}
+
 export function detectShapes(ink: Ink): ShapeDetection[] {
   const { width, height } = ink;
   const { labels, holes } = labelBackground(ink.mask, width, height);
@@ -160,6 +190,7 @@ export function detectShapes(ink: Ink): ShapeDetection[] {
     const fill = samples.length ? medianColor(samples) : ink.background;
 
     const alternatives = scored.slice(1).filter((s) => s.coverage >= MIN_COVERAGE && s.coverage >= best.coverage - ALT_MARGIN).map((s) => s.type);
+    const radius = best.type === 'rectangle' ? cornerRadius(ink, x, y, w, h, t) : 0;
     found.push({
       type: best.type,
       x,
@@ -171,6 +202,7 @@ export function detectShapes(ink: Ink): ShapeDetection[] {
       backgroundColor: colorDistance(fill, ink.background) < 24 ? 'transparent' : toHex(fill),
       confidence: Math.min(1, best.coverage),
       ...(alternatives.length ? { alternatives } : {}),
+      ...(radius ? { radius } : {}),
       inside: { x: hole.x0, y: hole.y0, width: iw, height: ih },
     });
   }

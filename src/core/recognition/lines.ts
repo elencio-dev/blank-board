@@ -168,6 +168,11 @@ export function detectLines(ink: Ink, shapes: readonly ShapeDetection[]): { line
   for (const s of shapes) {
     const r = Math.ceil(s.strokeWidth / 2) + 2;
     for (const p of outline(s.type, s.x, s.y, s.width, s.height)) erase(p[0], p[1], r);
+    // The sharp outline misses the rounded corners: walk their arcs too.
+    if (s.radius) {
+      for (const [cx, cy, ax, ay] of [[s.x + s.radius, s.y + s.radius, 180, 270], [s.x + s.width - s.radius, s.y + s.radius, 270, 360], [s.x + s.width - s.radius, s.y + s.height - s.radius, 0, 90], [s.x + s.radius, s.y + s.height - s.radius, 90, 180]] as const)
+        for (let a = ax; a <= ay; a += 3) erase(cx + s.radius * Math.cos((a * Math.PI) / 180), cy + s.radius * Math.sin((a * Math.PI) / 180), r);
+    }
   }
 
   const widths = shapes.map((s) => s.strokeWidth).sort((a, b) => a - b);

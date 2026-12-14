@@ -58,6 +58,11 @@ function toSpecs(drawable: ReturnType<typeof generator.line>): PathSpec[] {
   return generator.toPaths(drawable).map((p) => ({ d: p.d, stroke: p.stroke, strokeWidth: p.strokeWidth, fill: p.fill ?? 'none' }));
 }
 
+/** A rectangle with round corners as one closed path (the corners are quarter arcs). */
+export function roundedRectPath(x: number, y: number, w: number, h: number, r: number): string {
+  return `M ${x + r} ${y} L ${x + w - r} ${y} A ${r} ${r} 0 0 1 ${x + w} ${y + r} L ${x + w} ${y + h - r} A ${r} ${r} 0 0 1 ${x + w - r} ${y + h} L ${x + r} ${y + h} A ${r} ${r} 0 0 1 ${x} ${y + h - r} L ${x} ${y + r} A ${r} ${r} 0 0 1 ${x + r} ${y} Z`;
+}
+
 /** The hand-drawn outline (and fill) of a shape or line, in scene coordinates. */
 export function elementPaths(el: SceneElement): PathSpec[] {
   const cached = cache.get(el);
@@ -65,9 +70,11 @@ export function elementPaths(el: SceneElement): PathSpec[] {
   const o = options(el);
   let specs: PathSpec[] = [];
   switch (el.type) {
-    case 'rectangle':
-      specs = toSpecs(generator.rectangle(el.x, el.y, el.width, el.height, o));
+    case 'rectangle': {
+      const r = Math.min(el.radius ?? 0, el.width / 2, el.height / 2);
+      specs = r > 0 ? toSpecs(generator.path(roundedRectPath(el.x, el.y, el.width, el.height, r), o)) : toSpecs(generator.rectangle(el.x, el.y, el.width, el.height, o));
       break;
+    }
     case 'ellipse':
       specs = toSpecs(generator.ellipse(el.x + el.width / 2, el.y + el.height / 2, el.width, el.height, o));
       break;

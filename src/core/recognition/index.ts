@@ -174,6 +174,7 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
       backgroundColor: s.backgroundColor,
       strokeWidth: strokeFor(s.strokeWidth * k),
       roughness: 0,
+      ...(s.radius ? { radius: Math.round(s.radius * k) } : {}),
     };
     suggestions.push({
       id: element.id,

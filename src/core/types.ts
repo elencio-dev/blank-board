@@ -45,6 +45,8 @@ interface Common {
 
 export interface ShapeElement extends Common {
   type: 'rectangle' | 'diamond' | 'ellipse';
+  /** Rectangles only: how round the corners are, in scene units. Absent or 0: square corners. */
+  radius?: number;
 }
 
 /** Points are relative to (x, y). width/height always mirror the points' bounding box. */
