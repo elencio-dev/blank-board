@@ -19,7 +19,7 @@ export function SuggestionGhosts({ session, zoom }: { session: ImportSession; zo
   const highlighted = state.suggestions.find((s) => s.id === state.highlighted && !state.status[s.id]);
   return (
     <g pointerEvents="none">
-      <g data-testid="import-ghosts" className="ghosts">
+      <g data-testid="import-ghosts" className="ghosts" transform={`translate(${state.offset} 0)`}>
         {pending.map((s) => (
           <ElementView key={s.id} el={s.element} />
         ))}

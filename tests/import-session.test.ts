@@ -198,3 +198,52 @@ describe('realigning what was accepted with the picture', () => {
     expect(session.misplaced()).toBe(1);
   });
 });
+
+describe('moving the extraction aside to compare', () => {
+  it('shifts what was accepted by the offset, as one undo step, and back', async () => {
+    await analyze(recognition([rect('a', 0), rect('b', 300), arrow('ar', 'a', 'b')]));
+    session.acceptAllVisible();
+    const steps = editor.getState().history.past.length;
+    session.setOffset(1000);
+    expect(els().find((e) => e.id === 'a')).toMatchObject({ x: 1000, y: 0 });
+    expect(els().find((e) => e.id === 'b')).toMatchObject({ x: 1300, y: 0 });
+    expect(session.getState().offset).toBe(1000);
+    expect(session.misplaced()).toBe(0);
+    expect(editor.getState().history.past.length).toBe(steps + 1);
+    session.setOffset(0);
+    expect(els().find((e) => e.id === 'a')).toMatchObject({ x: 0 });
+    expect(session.misplaced()).toBe(0);
+  });
+
+  it('what is accepted while aside lands aside, and realigning keeps it aside', async () => {
+    await analyze(recognition([rect('a', 0), rect('b', 300)]));
+    session.setOffset(800);
+    session.accept(['a']);
+    expect(els().find((e) => e.id === 'a')).toMatchObject({ x: 800 });
+    expect(session.misplaced()).toBe(0);
+    editor.update(['a'], (e) => ({ ...e, x: 5 }));
+    expect(session.misplaced()).toBe(1);
+    session.realign();
+    expect(els().find((e) => e.id === 'a')).toMatchObject({ x: 800 });
+    session.setOffset(0);
+    expect(els().find((e) => e.id === 'a')).toMatchObject({ x: 0 });
+  });
+
+  it('only moves what came from the picture, and does nothing when nothing changes', async () => {
+    await analyze(recognition([rect('a', 0)]));
+    editor.setElements([{ ...createElement('rectangle', 50, 50), id: 'mine', width: 10, height: 10 } as SceneElement]);
+    session.accept(['a']);
+    const steps = editor.getState().history.past.length;
+    session.setOffset(500);
+    expect(els().find((e) => e.id === 'mine')).toMatchObject({ x: 50 });
+    session.setOffset(500);
+    expect(editor.getState().history.past.length).toBe(steps + 1);
+  });
+
+  it('a new analysis starts over the picture again', async () => {
+    await analyze(recognition([rect('a', 0)]));
+    session.setOffset(500);
+    await analyze(recognition([rect('c', 0)]));
+    expect(session.getState().offset).toBe(0);
+  });
+});

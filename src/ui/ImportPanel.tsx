@@ -58,6 +58,16 @@ export function ImportPanel({ session, reference, flow, store }: { session: Impo
   const hidden = state.suggestions.filter((s) => !state.status[s.id] && s.confidence < state.minConfidence).length;
   const decided = Object.keys(state.status).length;
   const misplaced = session.misplaced();
+  // Side by side: the extraction goes to the right of the picture and the view is fitted to show both.
+  const compare = (pictureWidth: number) => {
+    if (state.offset > 0) return session.setOffset(0);
+    const gap = Math.max(40, pictureWidth * 0.06);
+    session.setOffset(pictureWidth + gap);
+    if (image) {
+      const zoom = Math.min(1, ((window.innerWidth - (window.innerWidth > 760 ? 340 : 40)) * 0.96) / (2 * pictureWidth + gap));
+      store.setCamera({ x: image.x - 30 / zoom, y: image.y - 80 / zoom, zoom });
+    }
+  };
 
   return (
     <aside className="panel import-panel" aria-label="Importar imagem" onKeyDown={(e) => {
@@ -120,6 +130,9 @@ export function ImportPanel({ session, reference, flow, store }: { session: Impo
               <option value="high">Alta (traços fracos, mais ruído)</option>
             </select>
           </label>
+          <button type="button" aria-pressed={state.offset > 0} onClick={() => compare(image.width)}>
+            {state.offset > 0 ? 'Voltar a extração sobre a imagem' : 'Mover a extração para o lado'}
+          </button>
           {misplaced > 0 && (
             <button type="button" onClick={() => session.realign()} title="Volta cada elemento aceito para o lugar da imagem de onde foi lido">
               Realinhar com a imagem ({misplaced})

@@ -215,3 +215,30 @@ describe('realign button', () => {
     expect(screen.queryByRole('button', { name: /Realinhar com a imagem/ })).not.toBeInTheDocument();
   });
 });
+
+describe('comparing side by side', () => {
+  it('moves the extraction next to the picture and back, with the suggestions and the accepted', async () => {
+    const store = mount();
+    await importPicture();
+    const ghosts = () => screen.getByTestId('import-ghosts').parentElement!.querySelector('g[data-offset]') as SVGGElement | null;
+    expect(screen.getByRole('button', { name: 'Mover a extração para o lado' })).toBeInTheDocument();
+    const first = (await screen.findAllByRole('button', { name: /^Aceitar / }))[0]!;
+    await userEvent.click(first);
+    const accepted = store.getState().elements[0]!;
+    await userEvent.click(screen.getByRole('button', { name: 'Mover a extração para o lado' }));
+    expect(store.getState().elements[0]!.x).toBeGreaterThan(accepted.x + 100);
+    expect(screen.getByTestId('import-ghosts').getAttribute('transform')).toMatch(/translate\(\d/);
+    expect(screen.getByTestId('reference-image')).toBeInTheDocument(); // the picture stays where it was
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar a extração sobre a imagem' }));
+    expect(store.getState().elements[0]!.x).toBe(accepted.x);
+    expect(ghosts()).toBeNull();
+  });
+
+  it('brings both into view when moving aside', async () => {
+    const store = mount();
+    await importPicture();
+    const before = store.getState().camera;
+    await userEvent.click(screen.getByRole('button', { name: 'Mover a extração para o lado' }));
+    expect(store.getState().camera).not.toEqual(before);
+  });
+});
