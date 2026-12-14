@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { EditorStore } from '../core/store';
 import { isMathReady, renderLatex } from '../render/formula';
 import { SNIPPET_GROUPS } from './snippets';
+import { useDialog } from './useDialog';
 import { useEditorState, useMathReady } from './useEditor';
 
 const EXAMPLES = [
@@ -21,6 +22,7 @@ function Dialog({ store, initial, isEdit }: { store: EditorStore; initial: strin
   const [error, setError] = useState(false);
   const [group, setGroup] = useState(0);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const dialog = useDialog<HTMLDivElement>(() => store.cancelEdit());
   useMathReady();
   useEffect(() => {
     ref.current?.focus();
@@ -49,7 +51,7 @@ function Dialog({ store, initial, isEdit }: { store: EditorStore; initial: strin
 
   return (
     <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && store.cancelEdit()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={isEdit ? 'Editar fórmula' : 'Nova fórmula'}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={isEdit ? 'Editar fórmula' : 'Nova fórmula'} {...dialog}>
         <h2>{isEdit ? 'Editar fórmula' : 'Nova fórmula'}</h2>
         <p className="hint">Escreva em LaTeX. Ex.: <code>\frac&#123;a&#125;&#123;b&#125;</code>, <code>x^2</code>, <code>\sqrt&#123;x&#125;</code>.</p>
         <div className="tabs" role="tablist" aria-label="Grupos de atalhos">
@@ -79,8 +81,6 @@ function Dialog({ store, initial, isEdit }: { store: EditorStore; initial: strin
             setError(false);
           }}
           onKeyDown={(e) => {
-            e.stopPropagation();
-            if (e.key === 'Escape') store.cancelEdit();
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
               e.preventDefault();
               submit();

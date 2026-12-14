@@ -14,6 +14,7 @@ import { LinksPage } from './LinksPage';
 import { PropertiesPanel } from './PropertiesPanel';
 import { handleShortcut } from './shortcuts';
 import { ALL_TOOLS, Toolbar } from './Toolbar';
+import { useDialog } from './useDialog';
 import { useEditorState } from './useEditor';
 import { useWorkspaceState } from './useWorkspaces';
 import { WorkspaceBar } from './WorkspaceBar';
@@ -163,9 +164,10 @@ export function App({ store: given }: { store?: EditorStore }) {
 }
 
 function HelpDialog({ onClose }: { onClose: () => void }) {
+  const dialog = useDialog<HTMLDivElement>(onClose);
   return (
     <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label="Atalhos">
+      <div className="modal" role="dialog" aria-modal="true" aria-label="Atalhos" {...dialog}>
         <h2>Atalhos</h2>
         <ul className="shortcuts">
           {ALL_TOOLS.map((t) => (

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { WorkspaceStore } from '../core/workspaces';
 import { useEscape } from './useDismiss';
+import { useDialog } from './useDialog';
 import { useWorkspaceState } from './useWorkspaces';
 
 type NameDialog = { mode: 'create' | 'rename'; value: string } | null;
@@ -51,7 +52,7 @@ export function WorkspaceBar({ ws }: { ws: WorkspaceStore }) {
           </div>
         )}
       </div>
-      <div className="tabs" role="tablist" aria-label="Seções do workspace">
+      <div className="workspace-tabs" role="tablist" aria-label="Seções do workspace">
         <button type="button" role="tab" aria-selected={state.tab === 'board'} onClick={() => ws.setTab('board')}>Quadro</button>
         <button type="button" role="tab" aria-selected={state.tab === 'links'} onClick={() => ws.setTab('links')}>{`Links (${active.links.length})`}</button>
       </div>
@@ -74,6 +75,7 @@ export function WorkspaceBar({ ws }: { ws: WorkspaceStore }) {
 function NameForm({ title, initial, onSave, onCancel }: { title: string; initial: string; onSave: (name: string) => void; onCancel: () => void }) {
   const [value, setValue] = useState(initial);
   const input = useRef<HTMLInputElement>(null);
+  const dialog = useDialog<HTMLFormElement>(onCancel);
   useEffect(() => {
     input.current?.focus();
     input.current?.select();
@@ -89,7 +91,7 @@ function NameForm({ title, initial, onSave, onCancel }: { title: string; initial
           e.preventDefault();
           onSave(value);
         }}
-        onKeyDown={(e) => e.key === 'Escape' && onCancel()}
+        {...dialog}
       >
         <h2>{title}</h2>
         <label className="field">
