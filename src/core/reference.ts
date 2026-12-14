@@ -54,6 +54,7 @@ export class ReferenceStore {
   }
 
   set(image: ReferenceImage): void {
+    this.loads++; // a load still in flight is now out of date: it must not replace this image
     this.emit({ ...image, opacity: clampOpacity(image.opacity) });
     this.scheduleSave();
   }
@@ -69,10 +70,12 @@ export class ReferenceStore {
   /** Shows the image of another workspace (saving the open one first). The last call wins. */
   async switchTo(id: string): Promise<void> {
     if (id === this.activeId) return;
-    await this.flush();
+    const previous = this.activeId && this.state ? ([this.activeId, this.state] as const) : null;
+    this.clearTimer();
     this.activeId = id;
-    const token = ++this.loads;
+    const token = ++this.loads; // taken before any waiting, so a set() while loading makes this load stale
     this.emit(null);
+    if (previous) await this.storage.save(previous[0], previous[1]).catch(() => undefined);
     const loaded = await this.storage.load(id).catch(() => null);
     if (token === this.loads) this.emit(loaded);
   }

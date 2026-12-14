@@ -25,6 +25,20 @@ Requer Node 20 ou mais novo.
 
 Cada ferramenta mostra a sua tecla no próprio botão (V, H, R, D, O, A, L, P, T, F, E), e as ações da seleção listam os seus atalhos. Tecle `?` para ver todos.
 
+## Importar imagem (diagrama → formas editáveis)
+
+Menu › **Importar imagem…** (PNG, JPG, WebP, GIF ou BMP, até 20 MB). A imagem entra como **fundo de referência** (opacidade ajustável, pode ser escondida ou removida, uma por workspace, guardada no IndexedDB do navegador) e o app procura nela, **só no seu navegador, sem enviar nada**:
+
+- **formas fechadas** (retângulo, elipse, losango) com cor de traço e de fundo;
+- **linhas e setas**, com a ponta no lugar certo, cotovelos de ângulo reto e tracejados, já **coladas nas formas** que tocam;
+- **texto**, lido por OCR (tesseract.js, português e inglês). Textos com símbolos de matemática oferecem "Fórmula" como alternativa.
+
+O resultado são **sugestões**, não desenho pronto: aparecem fantasmas sobre o quadro e numa lista no painel, cada uma com a confiança e o motivo. Aponte para uma e a região de origem é marcada na imagem. Dá para corrigir o texto, trocar o tipo da forma, aceitar uma, aceitar todas acima de uma confiança mínima ou descartar. **Cada aceitação é um único passo de desfazer.** "Reconhecer de novo" repete a análise com outra sensibilidade.
+
+O OCR (~5 MB de motor e dados) só é baixado ao importar a primeira imagem, de arquivos próprios em `public/ocr` (copiados por `scripts/copy-ocr.mjs`, como o MathJax). Sem ele o app ainda reconhece formas e setas e avisa.
+
+**O que funciona bem:** diagramas de linhas escuras sobre fundo claro, como fluxogramas e esquemas de blocos. **O que não funciona bem:** infográficos com painéis só de cor (sem contorno), ícones, títulos grandes, setas curvas e fotos. Nesses casos use a imagem como guia e desenhe por cima.
+
 ## Vários itens de uma vez
 
 Com dois ou mais itens selecionados, o painel mostra **Alinhar** (esquerda, centro, direita, topo, meio e base, usando a caixa em volta do grupo) e **Distribuir** (mesmo espaço entre itens, com 3 ou mais, mantendo o primeiro e o último no lugar). Itens girados são alinhados pela área que ocupam de fato, e as setas coladas acompanham. O grupo também tem alças nas bordas para esticar tudo de uma vez; com texto, fórmula ou item girado no grupo, a proporção é mantida (e com `Shift` sempre).
@@ -62,9 +76,12 @@ A renderização usa o MathJax (SVG, sem fontes externas), copiado de `node_modu
 ## Estrutura
 
 - `src/core`: modelo, geometria, câmera, histórico, gestos e persistência. Não depende de React nem do navegador, e é testado sozinho.
+- `src/core/recognition`: visão computacional em JS puro (tinta, formas, linhas, texto) para a importação de imagens; testada com imagens sintéticas.
 - `src/render`: desenho dos elementos em SVG (o mesmo código serve à tela e à exportação) e as fórmulas.
 - `src/ui`: componentes React.
 
 ## Limites conhecidos
 
-Sem rotação de linhas, setas e desenhos livres (só o botão Girar 90°, que muda os pontos), sem colaboração em tempo real e sem rotas de seta com mais de uma dobra.
+- Importar imagem: reconhecimento por heurística (sem aprendizado de máquina). Setas curvas, formas só de cor, texto manuscrito e tracejados com vãos maiores que ~8 px não são reconhecidos; setas ligadas passam a sair do meio de um lado da forma.
+
+- Sem rotação de linhas, setas e desenhos livres (só o botão Girar 90°, que muda os pontos), sem colaboração em tempo real e sem rotas de seta com mais de uma dobra.

@@ -151,6 +151,20 @@ describe('importing an image', () => {
     expect(screen.queryByTestId('import-ghosts')).not.toBeInTheDocument();
   });
 
+  it('Esc closes the review, but not while correcting a text', async () => {
+    mount();
+    await importPicture();
+    const field = screen.getAllByLabelText('Corrigir texto')[0]!;
+    await userEvent.click(field);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('list', { name: 'Sugestões' })).toBeInTheDocument();
+    await userEvent.click(within(panel()).getByRole('button', { name: 'Reconhecer de novo' }));
+    await screen.findByRole('list', { name: 'Sugestões' });
+    within(panel()).getByRole('button', { name: 'Fechar importação' }).focus();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('list', { name: 'Sugestões' })).not.toBeInTheDocument();
+  });
+
   it('can analyse again with another sensitivity', async () => {
     const decode = vi.fn(async () => picture());
     mount({ decode });

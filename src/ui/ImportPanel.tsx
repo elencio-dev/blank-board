@@ -56,7 +56,10 @@ export function ImportPanel({ session, reference, flow }: { session: ImportSessi
   const decided = Object.keys(state.status).length;
 
   return (
-    <aside className="panel import-panel" aria-label="Importar imagem" onKeyDown={(e) => e.key === 'Escape' && session.close()}>
+    <aside className="panel import-panel" aria-label="Importar imagem" onKeyDown={(e) => {
+      // Esc inside a field only leaves the field's own business alone; elsewhere it closes the review.
+      if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) session.close();
+    }}>
       <div className="import-head">
         <h2>Importar imagem</h2>
         <button type="button" className="icon-btn" aria-label="Fechar importação" onClick={() => session.close()}>×</button>

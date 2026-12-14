@@ -79,6 +79,22 @@ describe('ReferenceStore', () => {
     expect(store.getState()!.x).toBe(2);
   });
 
+  it('an image set while the saved one is still loading is not replaced by it', async () => {
+    const storage = createMemoryStorage();
+    await storage.save('a', image({ x: 1 }));
+    const slow = storage.load.bind(storage);
+    storage.load = async (id) => {
+      await new Promise((r) => setTimeout(r, 100));
+      return slow(id);
+    };
+    const store = new ReferenceStore(storage);
+    const loading = store.switchTo('a');
+    store.set(image({ x: 99 })); // the user imports a picture right away
+    await vi.advanceTimersByTimeAsync(200);
+    await loading;
+    expect(store.getState()!.x).toBe(99);
+  });
+
   it('remove clears it here and in storage', async () => {
     const storage = createMemoryStorage();
     const store = new ReferenceStore(storage);
