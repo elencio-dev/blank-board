@@ -122,7 +122,10 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
     panels.some((p) => x >= p.x && x <= p.x + p.width && y >= p.y && y <= p.y + p.height && p.width * p.height >= 3 * b.width * b.height);
   const keptShapes = shapes.filter((s) => !(small(s) && onPanel(s, s.x + s.width / 2, s.y + s.height / 2)));
   const freePanels = panels.filter((p) => !shapes.some((s) => overlap(p, s) > 0.5) && !(small(p) && onPanel(p, p.x - 3, p.y + p.height / 2)));
-  const iconParts = shapes.length - keptShapes.length + (panels.length - freePanels.length - panels.filter((p) => shapes.some((s) => overlap(p, s) > 0.5)).length);
+  const faintPanels = panels.filter((p) => !shapes.some((s) => overlap(p, s) > 0.5) && small(p) && onPanel(p, p.x - 3, p.y + p.height / 2));
+  const keptSet = new Set(keptShapes);
+  // Nothing found is thrown away: what looks like a piece of an icon is kept, but faint, below the default confidence filter.
+  const FAINT = 0.3;
   onProgress?.('formas', 1);
   await breathe();
   check();
@@ -132,9 +135,9 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
   const loose = (l: (typeof lines)[number]) => Math.hypot(l.points[l.points.length - 1]![0] - l.points[0]![0], l.points[l.points.length - 1]![1] - l.points[0]![1]) < 0.05 * maxSide;
   const allLinks = linkArrows(lines, keptShapes);
   const keepLine = lines.map((l, i) => !(loose(l) && !allLinks[i]!.start && !allLinks[i]!.end));
-  const specks = keepLine.filter((k) => !k).length;
-  const keptLines = lines.filter((_, i) => keepLine[i]);
-  const links = allLinks.filter((_, i) => keepLine[i]);
+  const faintCount = faintPanels.length + (shapes.length - keptShapes.length) + keepLine.filter((k) => !k).length;
+  const keptLines = lines;
+  const links = allLinks;
   onProgress?.('linhas', 1);
   await breathe();
   check();
@@ -142,26 +145,29 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
   const suggestions: Suggestion[] = [];
 
   // Panels first, biggest first: they sit behind everything else.
-  for (const p of freePanels) {
+  for (const p of [...freePanels, ...faintPanels]) {
+    const faint = faintPanels.includes(p);
     const at = toScene(p.x, p.y);
     const dark = toHex(p.color.map((c) => Math.round(c * 0.75)) as unknown as Rgb);
     const element: SceneElement = { ...createElement(p.type, at[0], at[1]), width: p.width * k, height: p.height * k, strokeColor: dark, backgroundColor: p.fill, strokeWidth: 1, roughness: 0 };
     suggestions.push({
       id: element.id,
       element,
-      confidence: Math.min(0.9, 0.55 + 0.35 * p.fillRatio),
+      confidence: faint ? FAINT : Math.min(0.9, 0.55 + 0.35 * p.fillRatio),
       source: boxToScene(p),
-      reasons: [`região de cor uniforme (${p.fill}), sem contorno`],
+      reasons: [`região de cor uniforme (${p.fill}), sem contorno`, ...(faint ? ['pequena sobre um painel: possível parte de ícone'] : [])],
       dependsOn: [],
     });
   }
 
-  const shapeIds = keptShapes.map(() => newId());
-  keptShapes.forEach((s, i) => {
+  const ids = new Map(shapes.map((sh) => [sh, newId()]));
+  const shapeIds = keptShapes.map((sh) => ids.get(sh)!);
+  shapes.forEach((s) => {
+    const faint = !keptSet.has(s);
     const at = toScene(s.x, s.y);
     const element: SceneElement = {
       ...createElement(s.type, at[0], at[1]),
-      id: shapeIds[i]!,
+      id: ids.get(s)!,
       width: s.width * k,
       height: s.height * k,
       strokeColor: s.strokeColor,
@@ -172,9 +178,9 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
     suggestions.push({
       id: element.id,
       element,
-      confidence: s.confidence,
+      confidence: faint ? Math.min(FAINT, s.confidence) : s.confidence,
       source: boxToScene({ x: s.x, y: s.y, width: s.width, height: s.height }),
-      reasons: [`contorno ${pct(s.confidence)} completo`, ...(s.alternatives?.length ? ['também parece ' + s.alternatives.join(' ou ')] : [])],
+      reasons: [`contorno ${pct(s.confidence)} completo`, ...(faint ? ['pequena sobre um painel: possível parte de ícone'] : []), ...(s.alternatives?.length ? ['também parece ' + s.alternatives.join(' ou ')] : [])],
       dependsOn: [],
       ...(s.alternatives?.length ? { alternatives: s.alternatives } : {}),
     });
@@ -216,10 +222,11 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
     suggestions.push({
       id: element.id,
       element,
-      confidence: line.confidence,
+      confidence: keepLine[i] ? line.confidence : Math.min(FAINT, line.confidence),
       source: { x: Math.min(...xsAbs), y: Math.min(...ysAbs), width: Math.max(...xsAbs) - Math.min(...xsAbs), height: Math.max(...ysAbs) - Math.min(...ysAbs) },
       reasons: [
         line.arrow ? 'ponta de seta num dos extremos' : 'traço sem ponta: linha',
+        ...(keepLine[i] ? [] : ['traço curto e solto: possível detalhe de desenho']),
         ...(line.twoHeaded ? ['pontas nos dois extremos: mantida só a do fim'] : []),
         ...(line.elbow ? ['só ângulos retos'] : []),
         ...(line.curve !== undefined ? ['traço em curva suave: seta curva'] : []),
@@ -284,8 +291,7 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
     evenOutFonts(suggestions, options.measureText ?? defaultMeasure);
   }
   onProgress?.('texto', 1);
-  if (iconParts > 0) warnings.push(`${iconParts} forma(s) pequena(s) sobre painéis descartada(s): provavelmente partes de ícones.`);
-  if (specks > 0) warnings.push(`${specks} traço(s) curto(s) e soltos descartado(s).`);
+  if (faintCount > 0) warnings.push(`${faintCount} item(ns) duvidoso(s) (partes de ícones, traços curtos) ficam escondidos pelo filtro de confiança: baixe o filtro para vê-los.`);
   if (suggestions.length === 0) warnings.push('Nada foi reconhecido. Tente uma imagem com traços escuros sobre fundo claro, ou aumente a sensibilidade.');
   return { suggestions, background, warnings };
 }

@@ -87,12 +87,14 @@ describe('panels in a whole recognition', () => {
 describe('icon fragments', () => {
   const icon = (s: Synth) => s.ellipse(70, 60, 34, 34, { fill: '#ffd43b' }).rect(120, 62, 30, 30, { fill: '#a5d8ff' });
 
-  it('small shapes sitting on a panel are icon parts, not diagram boxes', async () => {
+  it('small shapes sitting on a panel are icon parts: kept, but faint (below the default filter)', async () => {
     const s = icon(new Synth(500, 300).fillRect(20, 20, 460, 260, BEIGE));
     const r = await recognizeDiagram(s.raster(), { ocr: null, width: 500 });
-    expect(r.suggestions.filter((x) => x.element.type !== 'rectangle' || (x.element as { backgroundColor: string }).backgroundColor === BEIGE)).toHaveLength(1); // just the panel
-    expect(r.suggestions).toHaveLength(1);
-    expect(r.warnings.join(' ')).toMatch(/ícone/);
+    const shown = r.suggestions.filter((x) => x.confidence >= 0.5);
+    expect(shown).toHaveLength(1); // just the panel
+    expect(r.suggestions).toHaveLength(3); // nothing was thrown away
+    expect(r.suggestions.filter((x) => x.confidence < 0.5).every((x) => x.reasons.some((reason) => /ícone/.test(reason)))).toBe(true);
+    expect(r.warnings.join(' ')).toMatch(/duvidoso/);
   });
 
   it('the same small shapes on a plain page stay: they may be real boxes', async () => {
@@ -109,7 +111,7 @@ describe('icon fragments', () => {
   it('tiny loose strokes are specks of drawings, not arrows', async () => {
     const s = new Synth(600, 300).arrow([[100, 150], [128, 150]]).arrow([[100, 220], [500, 220]]);
     const r = await recognizeDiagram(s.raster(), { ocr: null, width: 600 });
-    expect(r.suggestions.filter((x) => x.element.type === 'arrow')).toHaveLength(1);
+    expect(r.suggestions.filter((x) => x.element.type === 'arrow' && x.confidence >= 0.5)).toHaveLength(1);
   });
 
   it('a short arrow that joins two boxes stays', async () => {
