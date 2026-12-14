@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadWorkspaceData, saveWorkspaceData } from '../core/persist';
 import { Gestures } from '../core/gestures';
+import { needsMath } from '../core/needsMath';
 import { parseScene, serializeScene } from '../core/serialize';
 import { createEditorStore, type EditorStore } from '../core/store';
 import { WorkspaceStore } from '../core/workspaces';
@@ -42,9 +43,11 @@ export function App({ store: given }: { store?: EditorStore }) {
   const [message, setMessage] = useState<string | null>(null);
   const [mathError, setMathError] = useState(false);
 
+  // MathJax is large: it is fetched the first time a board has (or is about to get) a formula.
+  const wantsMath = needsMath(state);
   useEffect(() => {
-    loadMathJax().catch(() => setMathError(true));
-  }, []);
+    if (wantsMath) loadMathJax().catch(() => setMathError(true));
+  }, [wantsMath]);
 
   const actions = useMemo(
     () => ({
