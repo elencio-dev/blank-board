@@ -203,6 +203,8 @@ export function detectLines(ink: Ink, shapes: readonly ShapeDetection[]): { line
   // An arrowhead is a lump about as wide as a few strokes: it adds that much area to a short line.
   const headAllowance = (5 * typicalStroke + 2 * GAP) ** 2;
 
+  // Dashes are separate small pieces: chain them, and the arrowhead after them, before the rest is looked at.
+  const chained = chainDashes(ink, residual, typicalStroke);
   const closed = dilate(residual, width, height, GAP);
   const { labels, blobs } = labelInk(closed, width, height);
   const lines: LineDetection[] = [];
@@ -309,5 +311,251 @@ export function detectLines(ink: Ink, shapes: readonly ShapeDetection[]): { line
     });
     for (const p of raw) erase(p[0], p[1], KEEP_AWAY, leftover);
   }
-  return { lines, leftover };
+  return { lines: [...chained, ...lines], leftover };
+}
+
+interface Piece {
+  pixels: number[];
+  kind: 'dash' | 'head';
+  /** Wide for its length at some point: an arrowhead (alone, or touching the last dash). */
+  lump: boolean;
+  length: number;
+  thick: number;
+  /** The two ends along the main axis, with the direction pointing out of the piece at each. */
+  ends: [{ at: Pt; out: Pt }, { at: Pt; out: Pt }];
+}
+
+const MAX_DASH = 70;
+
+/** Small pieces of ink with their shape: a thin one is a dash (or dot), a compact fat one may be an arrowhead. */
+function findPieces(ink: Ink, mask: Uint8Array, stroke: number): Piece[] {
+  const { width, height } = ink;
+  const { labels, blobs } = labelInk(mask, width, height);
+  const pieces: Piece[] = [];
+  for (const blob of blobs) {
+    const bw = blob.x1 - blob.x0 + 1;
+    const bh = blob.y1 - blob.y0 + 1;
+    if (blob.area < 3 || Math.max(bw, bh) > MAX_DASH + 20) continue;
+    const pixels: number[] = [];
+    let cx = 0;
+    let cy = 0;
+    for (let y = blob.y0; y <= blob.y1; y++)
+      for (let x = blob.x0; x <= blob.x1; x++)
+        if (labels[y * width + x] === blob.id) {
+          pixels.push(y * width + x);
+          cx += x;
+          cy += y;
+        }
+    cx /= pixels.length;
+    cy /= pixels.length;
+    let sxx = 0;
+    let syy = 0;
+    let sxy = 0;
+    for (const i of pixels) {
+      const dx = (i % width) - cx;
+      const dy = Math.floor(i / width) - cy;
+      sxx += dx * dx;
+      syy += dy * dy;
+      sxy += dx * dy;
+    }
+    const theta = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+    const ux = Math.cos(theta);
+    const uy = Math.sin(theta);
+    let tmin = Infinity;
+    let tmax = -Infinity;
+    for (const i of pixels) {
+      const t = ((i % width) - cx) * ux + (Math.floor(i / width) - cy) * uy;
+      if (t < tmin) tmin = t;
+      if (t > tmax) tmax = t;
+    }
+    const length = tmax - tmin + 1;
+    const thick = pixels.length / length;
+    const slim = thick <= 1.7 * stroke + 1;
+    let kind: Piece['kind'] | null = null;
+    if (slim && length <= MAX_DASH) kind = 'dash';
+    else if (!slim && length <= 8 * stroke + 18 && pixels.length >= 2.5 * stroke * stroke && pixels.length <= 50 * stroke * stroke) kind = 'head';
+    if (!kind) continue;
+    // A head touching its last dash makes one piece: a wide lump on a thin one. A head alone is wide too.
+    let lump = kind === 'head';
+    if (kind === 'dash' && length >= 8) {
+      const bins = new Array<number>(Math.ceil(length) + 1).fill(0);
+      for (const i of pixels) bins[Math.min(bins.length - 1, Math.floor(((i % width) - cx) * ux + (Math.floor(i / width) - cy) * uy - tmin))]!++;
+      const typical = [...bins].sort((x, y) => x - y)[Math.floor(bins.length / 2)]!;
+      const widest = Math.max(...bins);
+      lump = widest >= 2.4 * stroke + 2 && widest >= 1.8 * typical;
+    }
+    pieces.push({
+      pixels,
+      kind,
+      lump,
+      length,
+      thick,
+      ends: [
+        { at: [cx + ux * tmin, cy + uy * tmin], out: [-ux, -uy] },
+        { at: [cx + ux * tmax, cy + uy * tmax], out: [ux, uy] },
+      ],
+    });
+  }
+  return pieces;
+}
+
+/** Every dash-like and head-like piece strung together along a smooth path becomes one dashed line. */
+function chainDashes(ink: Ink, leftover: Uint8Array, stroke: number): LineDetection[] {
+  const { width } = ink;
+  const pieces = findPieces(ink, leftover, stroke);
+  if (pieces.length < 3) return [];
+  const reach = Math.max(10, Math.min(48, 6 * stroke + 8));
+
+  // For every end, the best piece end to continue with.
+  type End = { piece: number; end: 0 | 1 };
+  const best = new Map<string, { to: End; score: number }>();
+  const key = (e: End) => `${e.piece}:${e.end}`;
+  for (let i = 0; i < pieces.length; i++)
+    for (const a of [0, 1] as const) {
+      const ea = pieces[i]!.ends[a];
+      for (let j = 0; j < pieces.length; j++) {
+        if (j === i) continue;
+        for (const b of [0, 1] as const) {
+          const eb = pieces[j]!.ends[b];
+          const d = Math.hypot(eb.at[0] - ea.at[0], eb.at[1] - ea.at[1]);
+          if (d > reach) continue;
+          const [vx, vy] = d < 0.5 ? [ea.out[0], ea.out[1]] : [(eb.at[0] - ea.at[0]) / d, (eb.at[1] - ea.at[1]) / d];
+          const cosA = vx * ea.out[0] + vy * ea.out[1];
+          const cosB = -(vx * eb.out[0] + vy * eb.out[1]);
+          const need = (p: Piece) => (p.kind === 'head' ? 0.5 : 0.82); // a head's axis is a rough guide
+          if (cosA < need(pieces[i]!) || cosB < need(pieces[j]!)) continue;
+          const score = d + 15 * (1 - cosA) + 15 * (1 - cosB);
+          const current = best.get(key({ piece: i, end: a }));
+          if (!current || score < current.score) best.set(key({ piece: i, end: a }), { to: { piece: j, end: b }, score });
+        }
+      }
+    }
+  // Only mutual choices become links.
+  const link = new Map<string, End>();
+  for (const [k, v] of best) {
+    const back = best.get(key(v.to));
+    if (back && key(back.to) === k) link.set(k, v.to);
+  }
+
+  const lines: LineDetection[] = [];
+  const seen = new Set<number>();
+  const linked = (p: number) => ([0, 1] as const).filter((e) => link.has(key({ piece: p, end: e })));
+  for (let start = 0; start < pieces.length; start++) {
+    if (seen.has(start) || linked(start).length !== 1) continue;
+    // Walk from this end of the chain to the other, noting where each piece is entered and left.
+    const order: Array<{ piece: number; enter: 0 | 1; leave: 0 | 1 }> = [];
+    let cur: End | null = { piece: start, end: linked(start)[0]! };
+    let enter: 0 | 1 = cur.end === 0 ? 1 : 0;
+    while (cur && !seen.has(cur.piece)) {
+      seen.add(cur.piece);
+      order.push({ piece: cur.piece, enter, leave: cur.end });
+      const next: End | undefined = link.get(key(cur));
+      if (!next) break;
+      enter = next.end;
+      const leaveEnd: 0 | 1 = next.end === 0 ? 1 : 0;
+      cur = link.has(key({ piece: next.piece, end: leaveEnd })) ? { piece: next.piece, end: leaveEnd } : null;
+      if (!cur) {
+        seen.add(next.piece);
+        order.push({ piece: next.piece, enter, leave: leaveEnd });
+      }
+    }
+    // Arrows laid end to end link up through the head of one and the tail of the next: cut after each head
+    // (or before each, when the walk came from the head side).
+    const links = order.map((o) => ({ ...o, p: pieces[o.piece]! }));
+    const cuts: number[] = [];
+    const headFirst = links[0]!.p.lump && !links[links.length - 1]!.p.lump;
+    links.forEach((c, i) => {
+      if (c.p.lump && headFirst && i > 0) cuts.push(i);
+      else if (c.p.lump && !headFirst && i < links.length - 1) cuts.push(i + 1);
+    });
+    const bounds = [0, ...cuts, links.length];
+    for (let k = 0; k + 1 < bounds.length; k++) {
+      const part = links.slice(bounds[k], bounds[k + 1]);
+      const line = buildChain(ink, part, stroke, width);
+      if (line) {
+        lines.push(line);
+        for (const o of part) for (const i of o.p.pixels) leftover[i] = 0;
+      }
+    }
+  }
+  return lines;
+}
+
+/** The line a chain of pieces makes, or null when it is not convincing. */
+function buildChain(ink: Ink, chain: Array<{ p: Piece; enter: 0 | 1; leave: 0 | 1 }>, stroke: number, width: number): LineDetection | null {
+  let list = chain;
+  // The head, if there is one, is at an end of the chain; make it the last piece.
+  // The head, if there is one, is at an end of the chain; make it the last piece.
+  const first = list[0]!;
+  const last = list[list.length - 1]!;
+  if (first.p.lump && last.p.lump) return null;
+  if (first.p.lump) list = [...list].reverse().map((c) => ({ p: c.p, enter: c.leave, leave: c.enter }));
+  // A lump anywhere else along the chain means this is not one arrow.
+  if (list.slice(0, -1).some((c) => c.p.lump)) return null;
+  const head = list[list.length - 1]!.p.lump;
+  const dashes = list.filter((c) => c.p.kind === 'dash' && !c.p.lump);
+  if (head ? list.length < 3 : dashes.length < 3) return null;
+
+  const samples: Pt[] = [];
+  for (let i = 0; i < list.length; i++) {
+    const { p, enter, leave } = list[i]!;
+    const withHead = i === list.length - 1 && head;
+    if (!withHead) samples.push(p.ends[enter].at, p.ends[leave].at);
+    else {
+      if (p.kind === 'dash') samples.push(p.ends[enter].at);
+      // The tip of a head is its pixel farthest from where the line comes from.
+      const from = samples[samples.length - 1]!;
+      let tip: Pt = p.ends[leave].at;
+      let far = -1;
+      for (const px of p.pixels) {
+        const d = Math.hypot((px % width) - from[0], Math.floor(px / width) - from[1]);
+        if (d > far) {
+          far = d;
+          tip = [px % width, Math.floor(px / width)];
+        }
+      }
+      samples.push(tip);
+    }
+  }
+  const a = samples[0]!;
+  const b = samples[samples.length - 1]!;
+  if (Math.hypot(b[0] - a[0], b[1] - a[1]) < MIN_LENGTH) return null;
+
+  let pts = simplify(samples, 2.5);
+  for (const eps of [4, 6, 9]) if (pts.length > MAX_VERTICES) pts = simplify(samples, eps);
+  const arc = pts.length >= 3 && snapToRightAngles(pts) === null ? fitCurve(samples, a, b) : null;
+  const snapped = arc === null ? snapToRightAngles(pts) : null;
+  if (arc === null && pts.length > MAX_VERTICES) return null;
+
+  // Even dashes and even gaps, as a dash pattern is; otherwise it may be letters in a row.
+  const lens = dashes.map((c) => c.p.length);
+  const gaps: number[] = [];
+  for (let i = 1; i < list.length; i++) {
+    const prev = list[i - 1]!;
+    const here = list[i]!;
+    if (list[i]!.p.kind === 'head') continue;
+    gaps.push(Math.hypot(here.p.ends[here.enter].at[0] - prev.p.ends[prev.leave].at[0], here.p.ends[here.enter].at[1] - prev.p.ends[prev.leave].at[1]));
+  }
+  const cv = (xs: number[]) => {
+    if (xs.length < 2) return 0;
+    const mean = xs.reduce((s, x) => s + x, 0) / xs.length;
+    return mean === 0 ? 0 : Math.sqrt(xs.reduce((s, x) => s + (x - mean) ** 2, 0) / xs.length) / mean;
+  };
+  const middle = (xs: number[]) => (xs.length >= 5 ? xs.slice(1, -1) : xs); // the ends of a path are cut short
+  const irregular = cv(middle(lens)) > 0.85 || cv(gaps) > 0.7;
+
+  const colors = dashes.flatMap((c) => c.p.pixels.filter((_, i) => i % 3 === 0).slice(0, 40).map((i) => pixelAt(ink.raster, i % width, Math.floor(i / width))));
+  const thick = dashes.map((c) => c.p.thick).sort((x, y) => x - y)[Math.floor(dashes.length / 2)]!;
+  return {
+    ...(arc === null ? {} : { curve: arc }),
+    points: arc === null ? (snapped ?? pts) : [a, b],
+    arrow: head,
+    elbow: snapped !== null,
+    strokeWidth: Math.max(1, Math.min(12, thick || stroke)),
+    strokeColor: toHex(medianColor(colors)),
+    dashed: true,
+    ...(irregular ? { irregular } : {}),
+    twoHeaded: false,
+    confidence: (head ? 0.8 : 0.6) - (irregular ? 0.2 : 0),
+  };
 }

@@ -89,11 +89,12 @@ export class Synth {
    * A quadratic arc from `a` to `b`, bulging to the right of the direction of travel by `curve` × length
    * (the same convention as the editor), with a head at `b` (and at `a` with `tail`).
    */
-  curvedArrow(a: [number, number], b: [number, number], curve: number, o: { stroke?: string; thick?: number; head?: number; arrow?: boolean; tail?: boolean } = {}) {
+  curvedArrow(a: [number, number], b: [number, number], curve: number, o: { stroke?: string; thick?: number; head?: number; arrow?: boolean; tail?: boolean; dash?: number } = {}) {
     const c: [number, number] = [(a[0] + b[0]) / 2 - (b[1] - a[1]) * curve, (a[1] + b[1]) / 2 + (b[0] - a[0]) * curve];
     const at = (t: number): [number, number] => [(1 - t) ** 2 * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1]];
-    const steps = 60;
-    for (let i = 0; i < steps; i++) this.line(...at(i / steps), ...at((i + 1) / steps), o);
+    const steps = o.dash ? 150 : 60;
+    // `dash`: that many steps drawn, then that many skipped (a step is about 3px on a 400px curve)
+    for (let i = 0; i < steps; i++) if (!o.dash || Math.floor(i / o.dash) % 2 === 0) this.line(...at(i / steps), ...at((i + 1) / steps), o);
     if (o.arrow !== false) this.arrowHead(c, b, o.head ?? 14, o.stroke ?? '#000000');
     if (o.tail) this.arrowHead(c, a, o.head ?? 14, o.stroke ?? '#000000');
     return this;
