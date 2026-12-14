@@ -37,14 +37,18 @@ export function createElement(type: SceneElement['type'], x: number, y: number, 
     roughness: style.roughness,
     opacity: style.opacity,
     seed: randomSeed(),
-    ...(style.font === 'sans' && (type === 'text' || type === 'rectangle' || type === 'diamond' || type === 'ellipse' || type === 'arrow' || type === 'line') ? { font: 'sans' as const } : {}),
+    ...(style.font === 'sans' && (type === 'text' || type === 'arrow' || type === 'line' || type === 'rectangle' || type === 'diamond' || type === 'ellipse' || type === 'cylinder' || type === 'frame') ? { font: 'sans' as const } : {}),
     ...(style.strokeStyle !== 'solid' && style.strokeStyle ? { strokeStyle: style.strokeStyle } : {}),
   };
   switch (type) {
     case 'rectangle':
     case 'diamond':
     case 'ellipse':
+    case 'cylinder':
       return { ...common, type };
+    case 'frame':
+      // A frame is a see-through dashed outline that groups what is inside it.
+      return { ...common, type, backgroundColor: 'transparent', strokeStyle: 'dashed', radius: 16 } as SceneElement;
     case 'line':
     case 'arrow':
     case 'freedraw':
@@ -58,6 +62,11 @@ export function createElement(type: SceneElement['type'], x: number, y: number, 
     case 'icon':
       return { ...common, type, name: 'database' };
   }
+}
+
+/** Shapes that can hold a label and have arrows attached. */
+export function isShape(el: SceneElement): el is Extract<SceneElement, { type: 'rectangle' | 'diamond' | 'ellipse' | 'cylinder' | 'frame' }> {
+  return el.type === 'rectangle' || el.type === 'diamond' || el.type === 'ellipse' || el.type === 'cylinder' || el.type === 'frame';
 }
 
 export function isLinear(el: SceneElement): el is Extract<SceneElement, { points: unknown }> {

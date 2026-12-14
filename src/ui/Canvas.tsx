@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { screenToScene } from '../core/camera';
-import { HANDLES, bendHandlePosition, getBounds, handlePosition } from '../core/geometry';
+import { HANDLES, bendHandlePosition, connectDots, getBounds, handlePosition } from '../core/geometry';
 import { isLinear } from '../core/elements';
 import { describeElement } from '../core/describe';
 import { MultiTouch } from '../core/touch';
@@ -154,6 +154,10 @@ export function Canvas({ store, gestures, underlay, overlay }: { store: EditorSt
                       const [hx, hy] = handlePosition(b, h);
                       return <rect key={h} x={hx - handleSize / 2} y={hy - handleSize / 2} width={handleSize} height={handleSize} className="handle" strokeWidth={1 / camera.zoom} />;
                     })}
+                    {el.type !== 'text' && el.type !== 'formula' && el.type !== 'frame' &&
+                      connectDots(el, camera.zoom).map((d) => (
+                        <circle key={d.side} cx={d.at[0]} cy={d.at[1]} r={handleSize / 1.8} className="handle connect" strokeWidth={1 / camera.zoom} data-connect={d.side} />
+                      ))}
                     <line x1={c[0]} y1={b.y} x2={c[0]} y2={b.y - reach} className="rotate-stem" strokeWidth={1 / camera.zoom} />
                     <circle cx={c[0]} cy={b.y - reach} r={handleSize / 1.6} className="handle rotate" strokeWidth={1 / camera.zoom} />
                   </g>

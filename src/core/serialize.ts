@@ -1,4 +1,5 @@
 import { MAX_CURVE } from './geometry';
+import { isShape } from './elements';
 import { isIconName } from './iconLibrary';
 
 export const MAX_LABEL = 300;
@@ -35,7 +36,7 @@ function safeBinding(value: unknown): Binding | null {
   return typeof b.elementId === 'string' && typeof b.side === 'string' && SIDES.has(b.side) ? { elementId: b.elementId, side: b.side as Side } : null;
 }
 
-const TYPES = new Set(['rectangle', 'diamond', 'ellipse', 'line', 'arrow', 'freedraw', 'text', 'formula', 'image', 'icon']);
+const TYPES = new Set(['rectangle', 'diamond', 'ellipse', 'cylinder', 'frame', 'line', 'arrow', 'freedraw', 'text', 'formula', 'image', 'icon']);
 
 /** Only these picture formats, only as base64 data (never a link, never SVG, which can carry scripts), and not huge. */
 export const MAX_IMAGE_CHARS = 4_000_000;
@@ -96,12 +97,12 @@ function clean(el: SceneElement): SceneElement {
     if (!isNumber(raw.curve)) delete base.curve;
     else base.curve = Math.max(-MAX_CURVE, Math.min(MAX_CURVE, raw.curve));
   }
-  if (el.type === 'rectangle') {
+  if (el.type === 'rectangle' || el.type === 'frame') {
     const radius = raw.radius;
     if (!isNumber(radius) || radius <= 0) delete base.radius;
     else base.radius = Math.min(radius, Math.min(el.width, el.height) / 2);
   } else delete base.radius;
-  const labelled = el.type === 'rectangle' || el.type === 'diamond' || el.type === 'ellipse' || el.type === 'arrow' || el.type === 'line';
+  const labelled = isShape(el) || el.type === 'arrow' || el.type === 'line';
   if (!labelled || typeof raw.label !== 'string' || raw.label.trim() === '') delete base.label;
   else base.label = raw.label.slice(0, MAX_LABEL);
   if (raw.font !== 'sans') delete base.font;

@@ -35,6 +35,8 @@ Tudo isto está no painel **Propriedades** (aparece ao selecionar algo ou escolh
 - **Texto dentro de formas e sobre setas**: duplo clique (ou `Enter` com a forma/seta selecionada). `Ctrl+Enter` ou `Esc` confirma. Em setas o texto fica no meio do traço, com um halo da cor do fundo para a linha não cortá-lo.
 - **Fonte**: manuscrita ou normal (sem serifa), e **Tamanho**, para textos e para o texto das formas.
 - **Imagem**: Menu › **Inserir imagem…**, ou arraste/cole uma imagem (PNG, JPG, WebP ou GIF; redimensionada para no máximo 1600 px e guardada dentro do quadro). SVG não é aceito, porque pode carregar scripts.
+- **Moldura** (menu ⋮, tecla `M`): contêiner tracejado e arredondado com título (duplo clique na borda, ou `Enter`), sempre atrás do resto; ao arrastar a moldura pela borda, o que está inteiro dentro dela vai junto. **Cilindro** (tecla `B`): banco de dados, com texto e setas que grudam. **Numeração** (menu ⋮): bolinha numerada 1, 2, 3… para marcar passos.
+- **Seta a partir da forma**: com uma forma selecionada aparecem quatro bolinhas fora dos lados; arrastar de uma delas desenha uma seta presa àquele lado.
 - **Ícones**: botão **Ícones** da barra (banco de dados, nuvem, pessoa, servidor, computador, celular, engrenagem, cadeado, documento, chip, globo, e-mail); seguem a cor do traço e mudam de tamanho mantendo a proporção.
 
 Imagens grandes ocupam o armazenamento do navegador; se não couberem, o app avisa e o quadro deve ser guardado com **Salvar em arquivo**.
@@ -99,7 +101,7 @@ A renderização usa o MathJax (SVG, sem fontes externas), copiado de `node_modu
 
 ## Limites conhecidos
 
-- Ainda não há molduras (contêiner tracejado com título que agrupa e move as formas), cilindro de banco de dados, bolinhas numeradas nem criação de seta arrastando de dentro da forma.
+- Molduras agrupam só ao mover (copiar, apagar e redimensionar a moldura não levam o conteúdo junto); o texto de formas e setas não quebra linha sozinho.
 
 - Importar imagem: reconhecimento por heurística (sem aprendizado de máquina). Degradês, setas em S ou muito assimétricas, texto manuscrito e tracejados que passam junto de texto ou de ícones colados na ponta da seta nem sempre são reconhecidos (tracejados retos e curvos soltos, com vãos de até ~48 px, são ligados traço a traço e pela ponta); setas ligadas passam a sair do meio de um lado da forma.
 

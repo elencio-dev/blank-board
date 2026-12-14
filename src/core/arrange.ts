@@ -1,5 +1,5 @@
 import { isLinear } from './elements';
-import { applyBounds } from './geometry';
+import { applyBounds, getBounds } from './geometry';
 import { angleOf, centerOf, getAABB } from './rotation';
 import type { Bounds, SceneElement } from './types';
 
@@ -83,4 +83,18 @@ export function scaleElements(elements: readonly SceneElement[], ids: ReadonlySe
     const scaled = { ...el, width, height, x: to.x + (cx - from.x) * sx - width / 2, y: to.y + (cy - from.y) * sy - height / 2 };
     return scaled.type === 'text' || scaled.type === 'formula' ? { ...scaled, fontSize: scaled.fontSize * sx } : scaled;
   });
+}
+
+/** The elements lying wholly inside any of the selected frames: they travel with the frame when it is moved. */
+export function frameContents(elements: readonly SceneElement[], selected: readonly SceneElement[]): ReadonlySet<string> {
+  const frames = selected.filter((s) => s.type === 'frame').map((f) => getBounds(f));
+  const chosen = new Set(selected.map((s) => s.id));
+  const inside = new Set<string>();
+  if (frames.length === 0) return inside;
+  for (const el of elements) {
+    if (chosen.has(el.id)) continue;
+    const a = getAABB(el);
+    if (frames.some((f) => a.x >= f.x && a.y >= f.y && a.x + a.width <= f.x + f.width && a.y + a.height <= f.y + f.height)) inside.add(el.id);
+  }
+  return inside;
 }

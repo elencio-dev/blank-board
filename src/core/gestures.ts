@@ -1,7 +1,8 @@
 import { normalizeAngle, rotatePoint } from './angle';
 import { BIND_MARGIN_PX, canBind, detachMoved, findBinding, routeArrow, sideFor, sidePoint } from './binding';
 import { scaleElements } from './arrange';
-import { createElement, isLinear } from './elements';
+import { frameContents } from './arrange';
+import { createElement, isLinear, isShape } from './elements';
 import { ROTATE_HANDLE_PX, angleOf, boundsCenter, getAABB, rotateHandlePosition, selectionAABB } from './rotation';
 import {
   applyBounds,
@@ -17,6 +18,7 @@ import {
   rectFromPoints,
   resizeBounds,
   unionBounds,
+  connectDots,
 } from './geometry';
 import type { EditorStore } from './store';
 import type { Binding, Bounds, HandleName, LinearElement, Point, SceneElement } from './types';
@@ -38,7 +40,7 @@ export interface PointerInfo {
 type Gesture =
   | { kind: 'draw'; id: string; start: Point; startBinding: Binding | null; before: readonly SceneElement[] }
   | { kind: 'endpoint'; id: string; which: 'start' | 'end'; before: readonly SceneElement[] }
-  | { kind: 'move'; before: readonly SceneElement[]; last: Point; moved: boolean }
+  | { kind: 'move'; before: readonly SceneElement[]; last: Point; moved: boolean; /** What rides along with a frame being moved. */ carry: ReadonlySet<string> }
   | { kind: 'resize'; id: string; handle: HandleName; original: SceneElement; bounds: Bounds; before: readonly SceneElement[] }
   | { kind: 'marquee'; start: Point; additive: boolean; base: readonly string[] }
   | { kind: 'pan'; last: Point }
@@ -56,7 +58,7 @@ const TOUCH_HANDLE_PX = 22;
 const MIN_DRAG = 3;
 const SNAP = Math.PI / 12;
 
-const DRAWING = new Set(['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'elbow', 'curve', 'freedraw']);
+const DRAWING = new Set(['rectangle', 'diamond', 'ellipse', 'cylinder', 'frame', 'arrow', 'line', 'elbow', 'curve', 'freedraw']);
 
 /** Turns pointer events into editor actions. Knows nothing about React or the DOM. */
 export class Gestures {
@@ -86,7 +88,7 @@ export class Gestures {
     const list = this.store.getState().elements;
     for (let i = list.length - 1; i >= 0; i--) {
       const el = list[i]!;
-      if (el.type !== 'rectangle' && el.type !== 'diamond' && el.type !== 'ellipse') continue;
+      if (!isShape(el) || el.type === 'frame') continue;
       if (hitTest({ ...el, backgroundColor: '#000' }, p, 0)) return el;
     }
     return undefined;
@@ -137,6 +139,17 @@ export class Gestures {
     return handle ? { box, handle } : null;
   }
 
+  /** The connection dot of the single selected shape under the pointer, as the binding an arrow from it would have. */
+  private connectDotHit(p: Point): Binding | null {
+    const selected = this.store.getSelected();
+    const el = selected.length === 1 ? selected[0]! : null;
+    if (!el || isLinear(el) || el.type === 'text' || el.type === 'formula' || el.type === 'frame') return null;
+    const b = getBounds(el);
+    const q = rotatePoint(p, boundsCenter(b), -angleOf(el));
+    const hit = connectDots(el, this.zoom).find((d) => Math.hypot(q[0] - d.at[0], q[1] - d.at[1]) <= this.handleRadius);
+    return hit ? { elementId: el.id, side: hit.side } : null;
+  }
+
   /** The turn handle above the selected shape, text or formula. */
   private rotateHandleHit(p: Point): SceneElement | null {
     const selected = this.store.getSelected();
@@ -169,16 +182,18 @@ export class Gestures {
     this.startSelect(e);
   }
 
-  private startDrawing(e: PointerInfo): void {
-    const { tool, style, elements } = this.store.getState();
+  private startDrawing(e: PointerInfo, forced?: { tool: 'arrow'; binding: Binding }): void {
+    const { style, elements } = this.store.getState();
+    const tool = forced?.tool ?? this.store.getState().tool;
     const arrowTool = tool === 'arrow' || tool === 'elbow' || tool === 'curve';
     // An arrow that starts on a shape sticks to it, from the middle of the nearest side.
-    const startBinding = arrowTool ? findBinding(elements, e.scene, BIND_MARGIN_PX / this.zoom) : null;
+    const startBinding = forced ? forced.binding : arrowTool ? findBinding(elements, e.scene, BIND_MARGIN_PX / this.zoom) : null;
     const start: Point = startBinding ? sidePoint(elements.find((x) => x.id === startBinding.elementId)!, startBinding.side) : e.scene;
     const made = createElement(tool === 'elbow' || tool === 'curve' ? 'arrow' : (tool as SceneElement['type']), start[0], start[1], style);
     let el: SceneElement = tool === 'elbow' && isLinear(made) ? { ...made, elbow: true } : tool === 'curve' && isLinear(made) ? { ...made, curve: DEFAULT_CURVE } : made;
     if (el.type === 'arrow') el = { ...el, startBinding };
-    this.store.setElements([...elements, el]);
+    // A frame goes behind everything, so what is inside stays clickable.
+    this.store.setElements(el.type === 'frame' ? [el, ...elements] : [...elements, el]);
     this.store.select([]);
     this.store.setBindHover(startBinding?.elementId ?? null);
     this.gesture = { kind: 'draw', id: el.id, start, startBinding, before: elements };
@@ -191,6 +206,8 @@ export class Gestures {
       this.gesture = { kind: 'endpoint', id: endpoint.el.id, which: endpoint.which, before: state.elements };
       return;
     }
+    const dot = this.connectDotHit(e.scene);
+    if (dot) return this.startDrawing(e, { tool: 'arrow', binding: dot });
     const turn = this.rotateHandleHit(e.scene);
     if (turn) {
       this.gesture = { kind: 'rotate', id: turn.id, center: boundsCenter(getBounds(turn)), before: state.elements };
@@ -230,7 +247,7 @@ export class Gestures {
       } else if (!selected) {
         this.store.select([hit.id]);
       }
-      this.gesture = { kind: 'move', before: state.elements, last: e.scene, moved: false };
+      this.gesture = { kind: 'move', before: state.elements, last: e.scene, moved: false, carry: frameContents(this.store.getState().elements, this.store.getSelected()) };
       return;
     }
     if (!e.shift) this.store.select([]);
@@ -366,7 +383,7 @@ export class Gestures {
     const dx = p[0] - g.last[0];
     const dy = p[1] - g.last[1];
     if (dx === 0 && dy === 0) return;
-    const ids = new Set(this.store.getState().selectedIds);
+    const ids = new Set([...this.store.getState().selectedIds, ...g.carry]);
     const moved = this.store.getState().elements.map((el) => (ids.has(el.id) ? { ...el, x: el.x + dx, y: el.y + dy } : el));
     // An arrow dragged without its shapes comes loose from them.
     this.store.setElements(detachMoved(moved, ids));

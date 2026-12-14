@@ -10,7 +10,8 @@ export const BIND_MARGIN_PX = 10;
 
 /** Shapes, text and formulas can hold arrows; lines and free drawings cannot. */
 function isBindable(el: SceneElement): boolean {
-  return !isLinear(el);
+  // A frame only groups things; an arrow started inside it must not stick to it.
+  return !isLinear(el) && el.type !== 'frame';
 }
 
 export function canBind(el: SceneElement): el is LinearElement {

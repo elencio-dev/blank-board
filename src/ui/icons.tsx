@@ -10,6 +10,8 @@ const PATHS: Record<string, string> = {
   line: 'M5 19L19 5',
   elbow: 'M4 18h7V6h6m0 0l-3-3m3 3l-3 3',
   curve: 'M4 18C4 8 10 6 19 6m0 0l-3-3m3 3l-3 3',
+  cylinder: 'M5 6c0-1.7 3.1-3 7-3s7 1.3 7 3-3.1 3-7 3-7-1.3-7-3z M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6',
+  frame: 'M4 6h16v13H4z M7 6V4h6v2',
   freedraw: 'M4 20l1-4L16 5l3 3L8 19z M14 7l3 3',
   text: 'M6 6h12M12 6v13M9 19h6',
   formula: 'M17 5H8l5 7-5 7h9',

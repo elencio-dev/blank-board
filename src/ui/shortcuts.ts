@@ -1,3 +1,4 @@
+import { isShape } from '../core/elements';
 import type { EditorStore } from '../core/store';
 import type { Tool } from '../core/types';
 import { ALL_TOOLS } from './Toolbar';
@@ -66,7 +67,7 @@ export function handleShortcut(e: KeyboardEvent, store: EditorStore, actions: Sh
   const step = e.shiftKey ? 10 : 1;
   if (e.key === 'Enter' && !(target && ['BUTTON', 'SELECT', 'A'].includes(target.tagName))) {
     const only = store.getSelected();
-    if (only.length === 1 && ['rectangle', 'diamond', 'ellipse', 'arrow', 'line'].includes(only[0]!.type)) {
+    if (only.length === 1 && (isShape(only[0]!) || only[0]!.type === 'arrow' || only[0]!.type === 'line')) {
       store.editLabel(only[0]!.id);
       return true;
     }

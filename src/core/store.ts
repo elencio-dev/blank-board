@@ -1,13 +1,14 @@
 import { alignElements, distributeElements, type Align, type Axis } from './arrange';
 import { detachMoved, reconcileBindings, routeArrow, sideFor } from './binding';
 import { INITIAL_CAMERA, panBy, zoomAt } from './camera';
-import { DEFAULT_STYLE, createElement, hasFont, newId, randomSeed } from './elements';
+import { DEFAULT_STYLE, createElement, hasFont, isShape, newId, randomSeed } from './elements';
 import { DEFAULT_CURVE, ROUND_RADIUS, anchorOf, isCurved } from './geometry';
 import { MAX_LABEL } from './serialize';
 import type { IconName } from './iconLibrary';
 
 const MAX_PICTURE = 400;
 const ICON_SIZE = 64;
+const BADGE_SIZE = 32;
 import { rotateElements } from './rotation';
 import { emptyHistory, record, redo as redoHistory, undo as undoHistory, type History } from './history';
 import type { Binding, Bounds, Camera, Point, SceneElement, Style, Tool } from './types';
@@ -400,6 +401,15 @@ export class EditorStore {
     this.change([...this.state.elements, el], [el.id]);
   }
 
+  /** Puts a numbered circle (1, 2, 3…) on the board, centred at `at`, and selects it. */
+  insertBadge(at: Point): void {
+    const used = this.state.elements.flatMap((e) => (e.type === 'ellipse' && e.width === BADGE_SIZE && e.height === BADGE_SIZE && /^\d+$/.test(e.label ?? '') ? [Number(e.label)] : []));
+    const next = Math.max(0, ...used) + 1;
+    const base = createElement('ellipse', at[0] - BADGE_SIZE / 2, at[1] - BADGE_SIZE / 2, { ...this.state.style, font: 'sans' });
+    const el = { ...base, width: BADGE_SIZE, height: BADGE_SIZE, strokeColor: '#5f3dc4', backgroundColor: '#d0bfff', roughness: 0, label: String(next), labelSize: 16 } as SceneElement;
+    this.change([...this.state.elements, el], [el.id]);
+  }
+
   /** Puts one of the built-in icons on the board, centred at `at`, and selects it. */
   insertIcon(name: IconName, at: Point): void {
     const base = createElement('rectangle', at[0] - ICON_SIZE / 2, at[1] - ICON_SIZE / 2, this.state.style);
@@ -410,7 +420,7 @@ export class EditorStore {
   /** Sets or clears the text inside a shape or on an arrow. */
   setLabel(id: string, raw: string): void {
     const el = this.state.elements.find((e) => e.id === id);
-    if (!el || !(el.type === 'rectangle' || el.type === 'diamond' || el.type === 'ellipse' || el.type === 'arrow' || el.type === 'line')) return;
+    if (!el || !(isShape(el) || el.type === 'arrow' || el.type === 'line')) return;
     const label = raw.replace(/\s+$/, '').replace(/^\s+/, '');
     if ((el.label ?? '') === label) return;
     this.update([id], (e) => {
@@ -422,7 +432,7 @@ export class EditorStore {
   /** Opens the label editor for a shape or an arrow. */
   editLabel(id: string): void {
     const el = this.state.elements.find((e) => e.id === id);
-    if (!el || !(el.type === 'rectangle' || el.type === 'diamond' || el.type === 'ellipse' || el.type === 'arrow' || el.type === 'line')) return;
+    if (!el || !(isShape(el) || el.type === 'arrow' || el.type === 'line')) return;
     const [x, y] = anchorOf(el);
     this.set({ editing: { kind: 'label', id, x, y, text: el.label ?? '' } });
   }

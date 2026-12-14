@@ -6,6 +6,8 @@ const NAMES = {
   rectangle: 'Retângulo',
   diamond: 'Losango',
   ellipse: 'Elipse',
+  cylinder: 'Cilindro',
+  frame: 'Moldura',
   line: 'Linha',
   freedraw: 'Desenho livre',
   arrow: 'Seta',

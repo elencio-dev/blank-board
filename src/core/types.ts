@@ -8,6 +8,8 @@ export type Tool =
   | 'rectangle'
   | 'diamond'
   | 'ellipse'
+  | 'cylinder'
+  | 'frame'
   | 'arrow'
   | 'line'
   | 'elbow'
@@ -54,7 +56,7 @@ interface Common {
 }
 
 export interface ShapeElement extends Common {
-  type: 'rectangle' | 'diamond' | 'ellipse';
+  type: 'rectangle' | 'diamond' | 'ellipse' | 'cylinder' | 'frame';
   /** Text shown in the middle of the shape. */
   label?: string;
   /** Rectangles only: how round the corners are, in scene units. Absent or 0: square corners. */

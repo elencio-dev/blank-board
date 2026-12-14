@@ -26,6 +26,8 @@ export const TOOLS: Array<{ tool: Tool; label: string; key: string; digit?: stri
 export const MORE_TOOLS: Array<{ tool: Tool; label: string; key: string }> = [
   { tool: 'elbow', label: 'Seta em ângulo', key: 'C' },
   { tool: 'curve', label: 'Seta curva', key: 'U' },
+  { tool: 'cylinder', label: 'Cilindro', key: 'B' },
+  { tool: 'frame', label: 'Moldura', key: 'M' },
 ];
 
 /** Every tool with its key, for the help dialog. */
@@ -113,6 +115,16 @@ export function Toolbar({ store }: { store: EditorStore }) {
         </button>
         {more && (
           <div className="menu more-menu" role="menu" {...menuKeys}>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMore(false);
+                store.insertBadge(screenToScene(store.getState().camera, [window.innerWidth / 2, window.innerHeight / 2]));
+              }}
+            >
+              <span className="more-item"><Icon name="ellipse" size={18} /> Numeração (1, 2, 3…)</span>
+            </button>
             {MORE_TOOLS.map((t) => (
               <button
                 key={t.tool}

@@ -1,6 +1,6 @@
 import { rotatePoint } from './angle';
 import { isLinear } from './elements';
-import type { Bounds, HandleName, Point, SceneElement } from './types';
+import type { Bounds, HandleName, Point, SceneElement, Side } from './types';
 
 export const MIN_SIZE = 4;
 
@@ -113,6 +113,7 @@ export function diamondVertices(b: Bounds): Point[] {
 
 /** Where an element's label sits: the middle of a shape, or halfway along an arrow's length. */
 export function anchorOf(el: SceneElement): Point {
+  if (el.type === 'frame') return [el.x + el.width / 2, el.y + 18];
   if (el.type !== 'arrow' && el.type !== 'line') return [el.x + el.width / 2, el.y + el.height / 2];
   const pts: readonly Point[] = isCurved(el) ? curvedPoints(el.points, el.curve) : el.points;
   let total = 0;
@@ -132,6 +133,25 @@ export function anchorOf(el: SceneElement): Point {
   return [el.x + last[0], el.y + last[1]];
 }
 
+/** The dots drawn just outside a selected shape's sides; dragging one starts an arrow from that side. Positions are in the shape's own (unrotated) frame. */
+export function connectDots(el: SceneElement, zoom: number): Array<{ side: Side; at: Point }> {
+  const b = getBounds(el);
+  const gap = CONNECT_GAP_PX / zoom;
+  const cx = b.x + b.width / 2;
+  const cy = b.y + b.height / 2;
+  // The turn handle sits above the top side, so that dot is set further out.
+  const top = (ROTATE_HANDLE_PX + CONNECT_GAP_PX) / zoom;
+  return [
+    { side: 'top', at: [cx, b.y - top] },
+    { side: 'right', at: [b.x + b.width + gap, cy] },
+    { side: 'bottom', at: [cx, b.y + b.height + gap] },
+    { side: 'left', at: [b.x - gap, cy] },
+  ];
+}
+
+export const CONNECT_GAP_PX = 16;
+const ROTATE_HANDLE_PX = 24;
+
 /** Is the scene point `p` on the element? `tolerance` is in scene units. */
 export function hitTest(el: SceneElement, point: Point, tolerance: number): boolean {
   // A rotated element is tested in its own frame: turn the pointer back by the same angle.
@@ -139,7 +159,9 @@ export function hitTest(el: SceneElement, point: Point, tolerance: number): bool
   const filled = el.backgroundColor !== 'transparent';
   const pad = tolerance + el.strokeWidth / 2;
   switch (el.type) {
-    case 'rectangle': {
+    case 'rectangle':
+    case 'cylinder':
+    case 'frame': {
       const { x, y, width: w, height: h } = el;
       const outer = p[0] >= x - pad && p[0] <= x + w + pad && p[1] >= y - pad && p[1] <= y + h + pad;
       if (filled) return outer;

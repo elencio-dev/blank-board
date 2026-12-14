@@ -86,6 +86,20 @@ export function elementPaths(el: SceneElement): PathSpec[] {
       specs = r > 0 ? toSpecs(generator.path(roundedRectPath(el.x, el.y, el.width, el.height, r), o)) : toSpecs(generator.rectangle(el.x, el.y, el.width, el.height, o));
       break;
     }
+    case 'frame': {
+      const r = Math.min(el.radius ?? 16, el.width / 2, el.height / 2);
+      specs = toSpecs(generator.path(roundedRectPath(el.x, el.y, el.width, el.height, r), o));
+      break;
+    }
+    case 'cylinder': {
+      const { x, y, width: w, height: h } = el;
+      const rx = w / 2;
+      const ry = Math.max(1, Math.min(h / 6, w / 4));
+      const body = `M ${x} ${y + ry} A ${rx} ${ry} 0 0 1 ${x + w} ${y + ry} L ${x + w} ${y + h - ry} A ${rx} ${ry} 0 0 1 ${x} ${y + h - ry} Z`;
+      const rim = `M ${x} ${y + ry} A ${rx} ${ry} 0 0 0 ${x + w} ${y + ry}`;
+      specs = [...toSpecs(generator.path(body, o)), ...toSpecs(generator.path(rim, { ...o, fill: undefined }))];
+      break;
+    }
     case 'ellipse':
       specs = toSpecs(generator.ellipse(el.x + el.width / 2, el.y + el.height / 2, el.width, el.height, o));
       break;

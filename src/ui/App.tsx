@@ -259,6 +259,7 @@ function HelpDialog({ onClose, imageImport }: { onClose: () => void; imageImport
           {ALL_TOOLS.map((t) => (
             <li key={t.tool}><kbd>{t.key}</kbd> {t.label}</li>
           ))}
+          <li>Forma selecionada: arraste uma das 4 bolinhas ao redor para desenhar uma seta presa a ela</li>
           <li><kbd>Enter</kbd> ou duplo clique: escrever dentro de uma forma ou sobre uma seta</li>
           <li>Menu › <strong>Inserir imagem…</strong> (ou arraste/cole uma imagem) e o botão <strong>Ícones</strong> da barra: figuras para os diagramas</li>
           <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Shift</kbd>+<kbd>Z</kbd> Desfazer / refazer</li>
