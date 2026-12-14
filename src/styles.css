@@ -246,3 +246,20 @@ kbd { font: 11px ui-monospace, monospace; background: var(--accent-soft); border
   position: fixed; inset: 12px; z-index: 20; display: grid; place-content: center; text-align: center; font-size: 20px; font-weight: 600;
   color: var(--accent-text); background: color-mix(in srgb, var(--accent-soft) 85%, transparent); border: 3px dashed var(--accent); border-radius: 16px; pointer-events: none;
 }
+
+/* Import panel controls: the same look as the rest of the app instead of the browser's own. */
+.import-panel button:not(.icon-btn),
+.import-panel select,
+.import-panel input:not([type]),
+.import-panel input[type='text'] {
+  font: inherit; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; min-height: 36px;
+}
+.import-panel select, .import-panel input:not([type]) { width: 100%; padding: 6px 8px; }
+.import-panel button:not(.icon-btn):hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-text); }
+.import-panel button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.import-panel button.primary:hover:not(:disabled) { background: var(--accent); color: #fff; filter: brightness(1.08); }
+.import-panel button.danger { color: var(--danger); border-color: currentColor; background: transparent; }
+.import-panel button.danger:hover:not(:disabled) { background: var(--accent-soft); color: var(--danger); }
+.import-panel .reference-controls button { justify-self: start; }
+.import-panel input[type='range'] { width: 100%; accent-color: var(--accent); }
+:root[data-theme='dark'] .import-panel button.primary, :root[data-theme='dark'] .import-panel button.primary:hover:not(:disabled) { color: #121212; }
