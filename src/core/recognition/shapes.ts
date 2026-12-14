@@ -25,10 +25,10 @@ const MIN_COVERAGE = 0.8;
 const ALT_MARGIN = 0.1;
 const TYPES: ShapeType[] = ['rectangle', 'ellipse', 'diamond']; // a tie goes to the first
 
-type Pt = readonly [number, number];
+export type Pt = readonly [number, number];
 
 /** Points spread along the ideal outline of a shape whose centre-line box is (x, y, w, h). */
-function outline(type: ShapeType, x: number, y: number, w: number, h: number): Pt[] {
+export function outline(type: ShapeType, x: number, y: number, w: number, h: number): Pt[] {
   const step = 3;
   const out: Pt[] = [];
   const segment = (a: Pt, b: Pt) => {
