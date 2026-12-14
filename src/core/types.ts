@@ -49,6 +49,8 @@ interface Common {
 
 export interface ShapeElement extends Common {
   type: 'rectangle' | 'diamond' | 'ellipse';
+  /** Text shown in the middle of the shape. */
+  label?: string;
   /** Rectangles only: how round the corners are, in scene units. Absent or 0: square corners. */
   radius?: number;
 }
@@ -66,6 +68,8 @@ export interface LinearElement extends Common {
   curve?: number;
   /** Where the middle segment of an elbow arrow sits between start (0) and end (1). */
   bend?: number;
+  /** Arrows and lines: text shown on the middle of the stroke. */
+  label?: string;
   /** Arrows only: where the arrowheads are. Absent means one at the end. */
   heads?: 'start' | 'both' | 'none';
   /** Arrows only: the shapes the ends are attached to. They follow when the shapes move. */

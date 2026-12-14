@@ -2,14 +2,17 @@ import { alignElements, distributeElements, type Align, type Axis } from './arra
 import { detachMoved, reconcileBindings, routeArrow, sideFor } from './binding';
 import { INITIAL_CAMERA, panBy, zoomAt } from './camera';
 import { DEFAULT_STYLE, createElement, hasFont, newId, randomSeed } from './elements';
-import { DEFAULT_CURVE, ROUND_RADIUS, isCurved } from './geometry';
+import { DEFAULT_CURVE, ROUND_RADIUS, anchorOf, isCurved } from './geometry';
+import { MAX_LABEL } from './serialize';
 import { rotateElements } from './rotation';
 import { emptyHistory, record, redo as redoHistory, undo as undoHistory, type History } from './history';
 import type { Binding, Bounds, Camera, Point, SceneElement, Style, Tool } from './types';
 
 export type Editing =
   | { kind: 'text'; id: string | null; x: number; y: number; text: string }
-  | { kind: 'formula'; id: string | null; x: number; y: number; latex: string };
+  | { kind: 'formula'; id: string | null; x: number; y: number; latex: string }
+  /** The text inside a shape or on an arrow. (x, y) is where it sits on the board. */
+  | { kind: 'label'; id: string; x: number; y: number; text: string };
 
 export interface EditorState {
   elements: readonly SceneElement[];
@@ -374,6 +377,33 @@ export class EditorStore {
   }
 
   // ----- text and formula editing -----
+
+  /** Sets or clears the text inside a shape or on an arrow. */
+  setLabel(id: string, raw: string): void {
+    const el = this.state.elements.find((e) => e.id === id);
+    if (!el || !(el.type === 'rectangle' || el.type === 'diamond' || el.type === 'ellipse' || el.type === 'arrow' || el.type === 'line')) return;
+    const label = raw.replace(/\s+$/, '').replace(/^\s+/, '');
+    if ((el.label ?? '') === label) return;
+    this.update([id], (e) => {
+      const { label: _old, ...rest } = e as SceneElement & { label?: string };
+      return (label === '' ? rest : { ...rest, label: label.slice(0, MAX_LABEL) }) as SceneElement;
+    });
+  }
+
+  /** Opens the label editor for a shape or an arrow. */
+  editLabel(id: string): void {
+    const el = this.state.elements.find((e) => e.id === id);
+    if (!el || !(el.type === 'rectangle' || el.type === 'diamond' || el.type === 'ellipse' || el.type === 'arrow' || el.type === 'line')) return;
+    const [x, y] = anchorOf(el);
+    this.set({ editing: { kind: 'label', id, x, y, text: el.label ?? '' } });
+  }
+
+  commitLabel(raw: string): void {
+    const editing = this.state.editing;
+    if (!editing || editing.kind !== 'label') return;
+    this.setLabel(editing.id, raw);
+    this.set({ editing: null, tool: 'select' });
+  }
 
   startEdit(editing: Editing): void {
     this.set({ editing });

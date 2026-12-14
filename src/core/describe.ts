@@ -19,6 +19,11 @@ function quoted(text: string): string {
 
 /** What an element is, in a few words, without its place in the order. */
 export function describeKind(el: SceneElement): string {
+  const label = 'label' in el && el.label ? ` ${quoted(el.label)}` : '';
+  return `${baseKind(el)}${label}`;
+}
+
+function baseKind(el: SceneElement): string {
   switch (el.type) {
     case 'text':
       return `Texto ${quoted(el.text)}`;

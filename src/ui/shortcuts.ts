@@ -64,6 +64,13 @@ export function handleShortcut(e: KeyboardEvent, store: EditorStore, actions: Sh
   }
   if (e.altKey) return false;
   const step = e.shiftKey ? 10 : 1;
+  if (e.key === 'Enter' && !(target && ['BUTTON', 'SELECT', 'A'].includes(target.tagName))) {
+    const only = store.getSelected();
+    if (only.length === 1 && ['rectangle', 'diamond', 'ellipse', 'arrow', 'line'].includes(only[0]!.type)) {
+      store.editLabel(only[0]!.id);
+      return true;
+    }
+  }
   switch (e.key) {
     case 'Delete':
     case 'Backspace':

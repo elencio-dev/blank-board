@@ -1,5 +1,6 @@
 export const FONT_FAMILY = "'Segoe Print', 'Bradley Hand', 'Comic Sans MS', 'Chalkboard SE', cursive";
 export const LINE_HEIGHT = 1.25;
+export const DEFAULT_LABEL_SIZE = 20;
 
 let context: CanvasRenderingContext2D | null | undefined;
 

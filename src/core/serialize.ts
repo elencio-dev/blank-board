@@ -1,4 +1,7 @@
 import { MAX_CURVE } from './geometry';
+
+export const MAX_LABEL = 300;
+
 import type { Binding, SceneElement, Side } from './types';
 
 export const FILE_TYPE = 'quadro-com-formulas';
@@ -91,6 +94,9 @@ function clean(el: SceneElement): SceneElement {
     if (!isNumber(radius) || radius <= 0) delete base.radius;
     else base.radius = Math.min(radius, Math.min(el.width, el.height) / 2);
   } else delete base.radius;
+  const labelled = el.type === 'rectangle' || el.type === 'diamond' || el.type === 'ellipse' || el.type === 'arrow' || el.type === 'line';
+  if (!labelled || typeof raw.label !== 'string' || raw.label.trim() === '') delete base.label;
+  else base.label = raw.label.slice(0, MAX_LABEL);
   if (raw.strokeStyle !== 'dashed' && raw.strokeStyle !== 'dotted') delete base.strokeStyle;
   if (el.type !== 'arrow' || !['start', 'both', 'none'].includes(raw.heads as string)) delete base.heads;
   if (el.type === 'arrow') {

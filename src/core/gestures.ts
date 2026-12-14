@@ -81,6 +81,17 @@ export class Gestures {
     return undefined;
   }
 
+  /** A shape whose inside holds the point, even when it has no fill (so a double-click in the middle labels it). */
+  private shapeContaining(p: Point): SceneElement | undefined {
+    const list = this.store.getState().elements;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const el = list[i]!;
+      if (el.type !== 'rectangle' && el.type !== 'diamond' && el.type !== 'ellipse') continue;
+      if (hitTest({ ...el, backgroundColor: '#000' }, p, 0)) return el;
+    }
+    return undefined;
+  }
+
   /** The start or end point of the selected arrow or line, if the pointer is on it. */
   private endpointHit(p: Point): { el: LinearElement; which: 'start' | 'end' } | null {
     const selected = this.store.getSelected();
@@ -501,9 +512,10 @@ export class Gestures {
   }
 
   doubleClick(e: PointerInfo): void {
-    const hit = this.topHit(e.scene);
+    const hit = this.topHit(e.scene) ?? this.shapeContaining(e.scene);
     if (!hit) return;
-    if (hit.type === 'text') this.store.startEdit({ kind: 'text', id: hit.id, x: hit.x, y: hit.y, text: hit.text });
+    if (hit.type !== 'text' && hit.type !== 'formula' && hit.type !== 'freedraw') this.store.editLabel(hit.id);
+    else if (hit.type === 'text') this.store.startEdit({ kind: 'text', id: hit.id, x: hit.x, y: hit.y, text: hit.text });
     else if (hit.type === 'formula') this.store.startEdit({ kind: 'formula', id: hit.id, x: hit.x, y: hit.y, latex: hit.latex });
   }
 
