@@ -100,3 +100,27 @@ describe('dashed arrows in a full diagram', () => {
     expect((arrows[0]!.element as LinearElement).curve).toBeGreaterThan(0.2);
   });
 });
+
+describe('what is not an arrow', () => {
+  it('a blob at the end of a dashed line that is not a head (a letter, an icon) does not get to be the head', () => {
+    const s = new Synth(500, 200).line(60, 100, 440, 100, { dash: 12 });
+    s.block(30, 88, 20, 22); // a round-ish lump at the left end, as wide as it is tall
+    const r = run(s);
+    expect(r.lines.filter((l) => l.arrow)).toHaveLength(0);
+    expect(r.lines.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('lines of text, one under the other, are not a dashed line', () => {
+    const s = new Synth(300, 300);
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) s.block(40 + j * 14, 40 + i * 30, 9, 12); // letters
+    expect(run(s).lines.filter((l) => !l.irregular && l.confidence >= 0.5)).toHaveLength(0);
+  });
+
+  it('a dashed line with no head starts below the default confidence unless it joins two boxes', async () => {
+    const free = await recognizeDiagram(new Synth(500, 200).line(40, 100, 440, 100, { dash: 12 }).raster(), { ocr: null, width: 500 });
+    const line = free.suggestions.find((x) => x.element.type === 'line')!;
+    expect(line.confidence).toBeLessThan(0.5);
+    const joined = await recognizeDiagram(new Synth(700, 260).rect(20, 80, 150, 100).rect(520, 80, 150, 100).line(170, 130, 520, 130, { dash: 12 }).raster(), { ocr: null, width: 700 });
+    expect(joined.suggestions.find((x) => x.element.type === 'line')!.confidence).toBeGreaterThanOrEqual(0.5);
+  });
+});

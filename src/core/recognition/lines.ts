@@ -370,7 +370,7 @@ function findPieces(ink: Ink, mask: Uint8Array, stroke: number): Piece[] {
     }
     const length = tmax - tmin + 1;
     const thick = pixels.length / length;
-    const slim = thick <= 1.7 * stroke + 1;
+    const slim = thick <= 1.4 * stroke + 0.7; // a dash is as thick as the stroke; words and icons are thicker
     let kind: Piece['kind'] | null = null;
     if (slim && length <= MAX_DASH) kind = 'dash';
     else if (!slim && length <= 8 * stroke + 18 && pixels.length >= 2.5 * stroke * stroke && pixels.length <= 50 * stroke * stroke) kind = 'head';
@@ -410,23 +410,47 @@ function chainDashes(ink: Ink, leftover: Uint8Array, stroke: number): LineDetect
   type End = { piece: number; end: 0 | 1 };
   const best = new Map<string, { to: End; score: number }>();
   const key = (e: End) => `${e.piece}:${e.end}`;
+  const offer = (from: End, to: End, score: number) => {
+    const current = best.get(key(from));
+    if (!current || score < current.score) best.set(key(from), { to, score });
+  };
   for (let i = 0; i < pieces.length; i++)
     for (const a of [0, 1] as const) {
       const ea = pieces[i]!.ends[a];
       for (let j = 0; j < pieces.length; j++) {
         if (j === i) continue;
+        const target = pieces[j]!;
+        if (pieces[i]!.kind === 'head') continue; // seen from the dash that leads to it, below
+        if (target.kind === 'head') {
+          // A head's own axis is no guide (a triangle has none worth the name): come in at its nearest pixel.
+          let near = Infinity;
+          let np: Pt = ea.at;
+          for (const px of target.pixels) {
+            const d = Math.hypot((px % width) - ea.at[0], Math.floor(px / width) - ea.at[1]);
+            if (d < near) {
+              near = d;
+              np = [px % width, Math.floor(px / width)];
+            }
+          }
+          if (near > reach) continue;
+          const cosA = near < 0.5 ? 1 : ((np[0] - ea.at[0]) * ea.out[0] + (np[1] - ea.at[1]) * ea.out[1]) / near;
+          if (cosA < 0.82) continue;
+          const closer = (k: 0 | 1) => Math.hypot(target.ends[k].at[0] - np[0], target.ends[k].at[1] - np[1]);
+          const b: 0 | 1 = closer(0) <= closer(1) ? 0 : 1;
+          const score = near + 15 * (1 - cosA);
+          offer({ piece: i, end: a }, { piece: j, end: b }, score);
+          offer({ piece: j, end: b }, { piece: i, end: a }, score);
+          continue;
+        }
         for (const b of [0, 1] as const) {
-          const eb = pieces[j]!.ends[b];
+          const eb = target.ends[b];
           const d = Math.hypot(eb.at[0] - ea.at[0], eb.at[1] - ea.at[1]);
           if (d > reach) continue;
           const [vx, vy] = d < 0.5 ? [ea.out[0], ea.out[1]] : [(eb.at[0] - ea.at[0]) / d, (eb.at[1] - ea.at[1]) / d];
           const cosA = vx * ea.out[0] + vy * ea.out[1];
           const cosB = -(vx * eb.out[0] + vy * eb.out[1]);
-          const need = (p: Piece) => (p.kind === 'head' ? 0.5 : 0.82); // a head's axis is a rough guide
-          if (cosA < need(pieces[i]!) || cosB < need(pieces[j]!)) continue;
-          const score = d + 15 * (1 - cosA) + 15 * (1 - cosB);
-          const current = best.get(key({ piece: i, end: a }));
-          if (!current || score < current.score) best.set(key({ piece: i, end: a }), { to: { piece: j, end: b }, score });
+          if (cosA < 0.82 || cosB < 0.82) continue;
+          offer({ piece: i, end: a }, { piece: j, end: b }, d + 15 * (1 - cosA) + 15 * (1 - cosB));
         }
       }
     }
@@ -481,6 +505,38 @@ function chainDashes(ink: Ink, leftover: Uint8Array, stroke: number): LineDetect
   return lines;
 }
 
+/** Does this piece narrow away from the point the line comes from, as an arrowhead does? */
+function tapersToTip(piece: Piece, from: Pt, width: number): boolean {
+  let tip: Pt = piece.ends[1].at;
+  let far = -1;
+  for (const i of piece.pixels) {
+    const d = Math.hypot((i % width) - from[0], Math.floor(i / width) - from[1]);
+    if (d > far) {
+      far = d;
+      tip = [i % width, Math.floor(i / width)];
+    }
+  }
+  const vx = (tip[0] - from[0]) / (far || 1);
+  const vy = (tip[1] - from[1]) / (far || 1);
+  const ts = piece.pixels.map((i) => ((i % width) - from[0]) * vx + (Math.floor(i / width) - from[1]) * vy);
+  const t0 = Math.min(...ts);
+  const t1 = Math.max(...ts);
+  if (t1 - t0 < 4) return false;
+  const extent = (lo: number, hi: number) => {
+    let a = Infinity;
+    let b = -Infinity;
+    piece.pixels.forEach((i, k) => {
+      if (ts[k]! < lo || ts[k]! > hi) return;
+      const n = -((i % width) - from[0]) * vy + (Math.floor(i / width) - from[1]) * vx;
+      if (n < a) a = n;
+      if (n > b) b = n;
+    });
+    return b - a + 1;
+  };
+  const third = (t1 - t0) / 3;
+  return extent(t1 - third, t1) <= 0.75 * extent(t0, t1);
+}
+
 /** The line a chain of pieces makes, or null when it is not convincing. */
 function buildChain(ink: Ink, chain: Array<{ p: Piece; enter: 0 | 1; leave: 0 | 1 }>, stroke: number, width: number): LineDetection | null {
   let list = chain;
@@ -492,7 +548,12 @@ function buildChain(ink: Ink, chain: Array<{ p: Piece; enter: 0 | 1; leave: 0 | 
   if (first.p.lump) list = [...list].reverse().map((c) => ({ p: c.p, enter: c.leave, leave: c.enter }));
   // A lump anywhere else along the chain means this is not one arrow.
   if (list.slice(0, -1).some((c) => c.p.lump)) return null;
-  const head = list[list.length - 1]!.p.lump;
+  let head = list[list.length - 1]!.p.lump;
+  // What looks like a head must narrow toward the tip; a letter or an icon corner does not.
+  if (head && list.length > 1 && !tapersToTip(list[list.length - 1]!.p, list[list.length - 2]!.p.ends[list[list.length - 2]!.leave].at, width)) {
+    list = list.slice(0, -1);
+    head = false;
+  }
   const dashes = list.filter((c) => c.p.kind === 'dash' && !c.p.lump);
   if (head ? list.length < 3 : dashes.length < 3) return null;
 
@@ -556,6 +617,6 @@ function buildChain(ink: Ink, chain: Array<{ p: Piece; enter: 0 | 1; leave: 0 | 
     dashed: true,
     ...(irregular ? { irregular } : {}),
     twoHeaded: false,
-    confidence: (head ? 0.8 : 0.6) - (irregular ? 0.2 : 0),
+    confidence: (head ? 0.8 : 0.45) - (irregular ? 0.15 : 0),
   };
 }

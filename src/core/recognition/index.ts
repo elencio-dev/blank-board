@@ -139,6 +139,8 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
   const faintCount = faintPanels.length + (shapes.length - keptShapes.length) + faintLine.filter(Boolean).length;
   const keptLines = lines;
   const links = allLinks;
+  // Whether a stroke runs from one shape to another (plain lines stay loose, but this makes a dashed one believable).
+  const joined = linkArrows(lines.map((l) => ({ ...l, arrow: true })), keptShapes);
   onProgress?.('linhas', 1);
   await breathe();
   check();
@@ -224,7 +226,8 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
     suggestions.push({
       id: element.id,
       element,
-      confidence: faintLine[i] ? Math.min(FAINT, line.confidence) : line.confidence,
+      // A dashed line with no head is a doubtful find, unless it runs from one shape to another.
+      confidence: faintLine[i] ? Math.min(FAINT, line.confidence) : line.dashed && joined[i]!.start && joined[i]!.end ? Math.max(line.confidence, 0.6) : line.confidence,
       source: { x: Math.min(...xsAbs), y: Math.min(...ysAbs), width: Math.max(...xsAbs) - Math.min(...xsAbs), height: Math.max(...ysAbs) - Math.min(...ysAbs) },
       reasons: [
         line.arrow ? 'ponta de seta num dos extremos' : 'traço sem ponta: linha',
