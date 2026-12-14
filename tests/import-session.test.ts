@@ -148,3 +148,53 @@ describe('ImportSession', () => {
     expect(els().map((e) => e.id)).toEqual(['old', 'a']);
   });
 });
+
+describe('realigning what was accepted with the picture', () => {
+  it('puts accepted elements back where they were read, bound arrows follow, in one undo step', async () => {
+    await analyze(recognition([rect('a', 0), rect('b', 300), arrow('ar', 'a', 'b')]));
+    session.acceptAllVisible();
+    expect(session.misplaced()).toBe(0);
+    editor.update(['a'], (e) => ({ ...e, x: e.x + 500, y: e.y + 200 }));
+    editor.update(['b'], (e) => ({ ...e, x: e.x - 40 }));
+    expect(session.misplaced()).toBe(3); // the arrow followed its boxes
+    const steps = editor.getState().history.past.length;
+    session.realign();
+    expect(els().find((e) => e.id === 'a')).toMatchObject({ x: 0, y: 0 });
+    expect(els().find((e) => e.id === 'b')).toMatchObject({ x: 300, y: 0 });
+    expect(session.misplaced()).toBe(0);
+    expect(editor.getState().history.past.length).toBe(steps + 1);
+    editor.undo();
+    expect(els().find((e) => e.id === 'a')).toMatchObject({ x: 500, y: 200 });
+  });
+
+  it('leaves alone what was deleted, what was not accepted, and what was drawn by hand', async () => {
+    await analyze(recognition([rect('a', 0), rect('b', 300)]));
+    editor.setElements([{ ...createElement('rectangle', 50, 50), id: 'mine', width: 10, height: 10 } as SceneElement]);
+    session.accept(['a']);
+    editor.update(['a'], (e) => ({ ...e, x: 99 }));
+    editor.update(['mine'], (e) => ({ ...e, x: 77 }));
+    editor.deleteSelected(); // removes the selected: a
+    expect(session.misplaced()).toBe(0);
+    session.realign();
+    expect(els().find((e) => e.id === 'mine')).toMatchObject({ x: 77 });
+    expect(els().find((e) => e.id === 'b')).toBeUndefined();
+  });
+
+  it('nothing to do records nothing, and a new analysis forgets the old places', async () => {
+    await analyze(recognition([rect('a', 0)]));
+    session.acceptAllVisible();
+    const steps = editor.getState().history.past.length;
+    session.realign();
+    expect(editor.getState().history.past.length).toBe(steps);
+    await analyze(recognition([rect('c', 0)]));
+    expect(session.misplaced()).toBe(0);
+  });
+
+  it('still works after the review is closed', async () => {
+    await analyze(recognition([rect('a', 0)]));
+    session.acceptAllVisible();
+    session.close();
+    editor.update(['a'], (e) => ({ ...e, x: 400 }));
+    expect(session.misplaced()).toBe(1);
+  });
+});

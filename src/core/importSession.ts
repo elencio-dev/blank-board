@@ -16,6 +16,8 @@ export interface ImportState {
   minConfidence: number;
   warnings: string[];
   error: string | null;
+  /** Where each accepted element was read on the picture, to put it back if it gets moved. */
+  placed: Record<string, { x: number; y: number }>;
 }
 
 export interface AnalysisContext {
@@ -23,7 +25,7 @@ export interface AnalysisContext {
   onProgress: (stage: string, fraction: number) => void;
 }
 
-const IDLE: ImportState = { phase: 'idle', progress: null, suggestions: [], status: {}, highlighted: null, minConfidence: 0.5, warnings: [], error: null };
+const IDLE: ImportState = { phase: 'idle', progress: null, suggestions: [], status: {}, highlighted: null, minConfidence: 0.5, warnings: [], error: null, placed: {} };
 
 /**
  * Reviewing what the recogniser found: nothing reaches the board until accepted, and each accept is
@@ -84,7 +86,12 @@ export class ImportSession {
     this.editor.setElements([...before, ...added]);
     this.editor.commit(before);
     this.editor.select(added.map((e) => e.id));
-    this.set({ status: { ...this.state.status, ...Object.fromEntries([...chosen].map((id) => [id, 'applied' as const])) } });
+    const addedIds = new Set(added.map((e) => e.id));
+    this.set({
+      status: { ...this.state.status, ...Object.fromEntries([...chosen].map((id) => [id, 'applied' as const])) },
+      // Taken from the board, after arrows were attached to their shapes: that is the place to come back to.
+      placed: { ...this.state.placed, ...Object.fromEntries(this.editor.getState().elements.filter((e) => addedIds.has(e.id)).map((e) => [e.id, { x: e.x, y: e.y }])) },
+    });
   }
 
   acceptAllVisible(): void {
@@ -116,10 +123,25 @@ export class ImportSession {
     this.replace(id, (s) => changeKind(s, kind));
   }
 
+  /** How many accepted elements are no longer where they were read on the picture. */
+  misplaced(): number {
+    const { placed } = this.state;
+    return this.editor.getState().elements.filter((e) => placed[e.id] && (placed[e.id]!.x !== e.x || placed[e.id]!.y !== e.y)).length;
+  }
+
+  /** Puts every accepted element back on the spot it was read from, as one undo step. */
+  realign(): void {
+    const { placed } = this.state;
+    if (this.misplaced() === 0) return;
+    const before = this.editor.getState().elements;
+    this.editor.setElements(before.map((e) => (placed[e.id] ? { ...e, x: placed[e.id]!.x, y: placed[e.id]!.y } : e)));
+    this.editor.commit(before);
+  }
+
   /** Ends the review. What was accepted stays on the board. */
   close(): void {
     this.cancel();
-    this.state = { ...IDLE, minConfidence: this.state.minConfidence };
+    this.state = { ...IDLE, minConfidence: this.state.minConfidence, placed: this.state.placed };
     for (const l of this.listeners) l();
   }
 }

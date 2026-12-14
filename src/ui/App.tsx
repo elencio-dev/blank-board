@@ -186,7 +186,7 @@ export function App({ store: given, imageTools }: { store?: EditorStore; /** Rep
 
       {tab === 'board' && <Toolbar store={store} />}
       {tab === 'board' && <PropertiesPanel store={store} />}
-      {tab === 'board' && <ImportPanel session={importSession} reference={reference} flow={importFlow} />}
+      {tab === 'board' && <ImportPanel session={importSession} reference={reference} flow={importFlow} store={store} />}
 
       {tab === 'board' && <div className="bottom-left">
         <button type="button" className="icon-btn" aria-label="Diminuir zoom" onClick={() => store.zoom(1 / 1.2, center)}><Icon name="minus" /></button>

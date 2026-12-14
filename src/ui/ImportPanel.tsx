@@ -2,9 +2,11 @@ import type { ImportSession } from '../core/importSession';
 import { describeKind } from '../core/describe';
 import type { Suggestion } from '../core/recognition';
 import type { ReferenceStore } from '../core/reference';
+import type { EditorStore } from '../core/store';
 import type { SceneElement } from '../core/types';
 import type { ImportFlow, Sensitivity } from './importFlow';
 import { useState } from 'react';
+import { useEditorState } from './useEditor';
 import { useImportState, useReferenceState } from './useImport';
 
 const KIND_NAMES: Partial<Record<SceneElement['type'], string>> = { rectangle: 'Retângulo', ellipse: 'Elipse', diamond: 'Losango', text: 'Texto', formula: 'Fórmula' };
@@ -45,8 +47,9 @@ function SuggestionItem({ s, session }: { s: Suggestion; session: ImportSession 
   );
 }
 
-export function ImportPanel({ session, reference, flow }: { session: ImportSession; reference: ReferenceStore; flow: ImportFlow }) {
+export function ImportPanel({ session, reference, flow, store }: { session: ImportSession; reference: ReferenceStore; flow: ImportFlow; store: EditorStore }) {
   const state = useImportState(session);
+  useEditorState(store); // moving an element on the board changes how many are out of place
   const image = useReferenceState(reference);
   const [sensitivity, setSensitivity] = useState<Sensitivity>('normal');
   if (state.phase === 'idle' && !image) return null;
@@ -54,6 +57,7 @@ export function ImportPanel({ session, reference, flow }: { session: ImportSessi
   const pending = session.pending();
   const hidden = state.suggestions.filter((s) => !state.status[s.id] && s.confidence < state.minConfidence).length;
   const decided = Object.keys(state.status).length;
+  const misplaced = session.misplaced();
 
   return (
     <aside className="panel import-panel" aria-label="Importar imagem" onKeyDown={(e) => {
@@ -116,6 +120,11 @@ export function ImportPanel({ session, reference, flow }: { session: ImportSessi
               <option value="high">Alta (traços fracos, mais ruído)</option>
             </select>
           </label>
+          {misplaced > 0 && (
+            <button type="button" onClick={() => session.realign()} title="Volta cada elemento aceito para o lugar da imagem de onde foi lido">
+              Realinhar com a imagem ({misplaced})
+            </button>
+          )}
           <div className="row">
             <button type="button" disabled={state.phase === 'analyzing'} onClick={() => void flow.reanalyze(sensitivity)}>Reconhecer de novo</button>
             <button type="button" className="danger" onClick={() => { session.close(); void reference.remove(); }}>Remover a imagem</button>

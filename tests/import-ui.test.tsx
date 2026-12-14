@@ -201,3 +201,17 @@ describe('importing an image', () => {
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Importar imagem' })).not.toBeInTheDocument());
   });
 });
+
+describe('realign button', () => {
+  it('appears when an accepted element is moved off the picture and puts it back', async () => {
+    const store = mount();
+    await importPicture();
+    await userEvent.click(screen.getByRole('button', { name: /Aceitar visíveis/ }));
+    expect(screen.queryByRole('button', { name: /Realinhar com a imagem/ })).not.toBeInTheDocument();
+    const first = store.getState().elements[0]!;
+    act(() => store.update([first.id], (e) => ({ ...e, x: e.x + 300 })));
+    await userEvent.click(await screen.findByRole('button', { name: /Realinhar com a imagem/ }));
+    expect(store.getState().elements[0]!.x).toBe(first.x);
+    expect(screen.queryByRole('button', { name: /Realinhar com a imagem/ })).not.toBeInTheDocument();
+  });
+});
