@@ -4,7 +4,8 @@ import { detectLines } from './lines';
 import { linkArrows } from './link';
 import type { OcrEngine } from './ocr';
 import { findPanels } from './panels';
-import { downscale, inkOf, medianColor, pixelAt, toHex, type Raster, type Rgb } from './raster';
+import { downscale, inkOf, medianColor, pageColor, pixelAt, toHex, type Raster, type Rgb } from './raster';
+import { dilate } from './regions';
 import { detectShapes } from './shapes';
 import { findTextRegions } from './textRegions';
 import type { Recognition, Suggestion } from './types';
@@ -38,6 +39,54 @@ const pct = (n: number) => `${Math.round(n * 100)}%`;
 const strokeFor = (px: number) => STROKES.reduce((best, s) => (Math.abs(s - px) < Math.abs(best - px) ? s : best));
 /** Lets the page repaint (progress, cancel button) between heavy stages. */
 const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+const defaultMeasure = (t: string, size: number) => ({ width: Math.max(...t.split('\n').map((l) => l.length)) * size * 0.6, height: t.split('\n').length * size * 1.25 });
+
+/** Text made of letters and digits, not of the dashes, bars and slashes that pieces of a drawing look like. */
+function plausibleText(text: string): boolean {
+  const compact = text.replace(/\s+/g, '');
+  if (!/[\p{L}\p{N}]/u.test(compact)) return false;
+  const letters = (compact.match(/[\p{L}\p{N}]/gu) ?? []).length;
+  if (letters / compact.length < 0.6) return false;
+  return !/[|\\/_—–-]{3,}/.test(compact);
+}
+
+/**
+ * A copy of the picture where what is not text (outlines, arrows, heads) is painted over with the colour
+ * around it, so the reader is not tempted to read a dashed arrow as letters. The original is left alone.
+ */
+function withoutDrawing(raster: Raster, mask: Uint8Array, text: Uint8Array, labels: Int32Array, panelColors: Rgb[]): Raster {
+  const { width, height } = raster;
+  const drawing = new Uint8Array(mask.length);
+  for (let i = 0; i < mask.length; i++) drawing[i] = mask[i] && !text[i] ? 1 : 0;
+  const reach = dilate(drawing, width, height, 1); // anti-aliasing around the strokes
+  const page = pageColor(raster);
+  const data = Uint8ClampedArray.from(raster.data);
+  for (let i = 0; i < reach.length; i++) {
+    if (!reach[i] || text[i]) continue;
+    const c = labels[i]! >= 0 ? (panelColors[labels[i]!] ?? page) : page;
+    data.set([c[0], c[1], c[2], 255], i * 4);
+  }
+  return { width, height, data };
+}
+
+/** Sizes that stand far above the rest of the diagram are read from a region swollen by stray ink: bring them back. */
+function evenOutFonts(suggestions: Suggestion[], measure: (t: string, size: number) => { width: number; height: number }): void {
+  const texts = suggestions.filter((s) => s.element.type === 'text');
+  if (texts.length < 4) return;
+  const sizes = texts.map((s) => (s.element as TextElement).fontSize).sort((a, b) => a - b);
+  const median = sizes[Math.floor(sizes.length / 2)]!;
+  const limit = Math.round(median * 1.5);
+  for (const s of texts) {
+    const el = s.element as TextElement;
+    if (el.fontSize <= limit) continue;
+    const size = measure(el.text, limit);
+    const cx = el.x + el.width / 2;
+    const cy = el.y + el.height / 2;
+    s.element = { ...el, fontSize: limit, width: size.width, height: size.height, x: cx - size.width / 2, y: cy - size.height / 2 };
+    s.reasons = [...s.reasons, 'tamanho ajustado ao das outras legendas'];
+  }
+}
 
 /**
  * Looks for the parts of a diagram in a picture: closed shapes, lines and arrows (attached to the
@@ -186,21 +235,22 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
     warnings.push('OCR indisponível: só formas e setas foram reconhecidas.');
   } else {
     const regions = findTextRegions(leftover, raster.width, raster.height);
+    const clean = withoutDrawing(raster, ink.mask, leftover, labels, panels.map((p) => p.color));
     let dropped = 0;
     for (let i = 0; i < regions.length; i++) {
       check();
       const region = regions[i]!;
-      const reading = await ocr.recognize(raster, region, signal);
+      const reading = await ocr.recognize(clean, region, signal);
       onProgress?.('texto', (i + 1) / regions.length);
       const text = reading?.text.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim() ?? '';
-      const meaningful = /[\p{L}\p{N}]/u.test(text) && (reading?.confidence ?? 0) >= MIN_OCR_CONFIDENCE && !(text.length === 1 && (reading?.confidence ?? 0) < 0.8);
+      const meaningful = plausibleText(text) && (reading?.confidence ?? 0) >= MIN_OCR_CONFIDENCE && !(text.length === 1 && (reading?.confidence ?? 0) < 0.8);
       if (!meaningful) {
         dropped++;
         continue;
       }
       const lineCount = text.split('\n').length;
       const area = boxToScene(region);
-      const measure = options.measureText ?? ((t: string, size: number) => ({ width: Math.max(...t.split('\n').map((l) => l.length)) * size * 0.6, height: t.split('\n').length * size * 1.25 }));
+      const measure = options.measureText ?? defaultMeasure;
       const byHeight = Math.max(8, Math.round(area.height / lineCount / 0.85));
       const natural = measure(text, byHeight).width;
       // Match the width of the original ink, but never stray far from what its height says.
@@ -231,6 +281,7 @@ export async function recognizeDiagram(image: Raster, options: RecognizeOptions 
       });
     }
     if (dropped) warnings.push(`${dropped} região(ões) de texto descartada(s): leitura duvidosa ou sem letras.`);
+    evenOutFonts(suggestions, options.measureText ?? defaultMeasure);
   }
   onProgress?.('texto', 1);
   if (iconParts > 0) warnings.push(`${iconParts} forma(s) pequena(s) sobre painéis descartada(s): provavelmente partes de ícones.`);
