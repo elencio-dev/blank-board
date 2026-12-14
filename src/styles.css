@@ -230,7 +230,8 @@ kbd { font: 11px ui-monospace, monospace; background: var(--accent-soft); border
 .ghosts { opacity: 0.5; }
 .import-highlight { fill: none; stroke: var(--accent); stroke-dasharray: 6 4; }
 @media (min-width: 761px) {
-  .import-panel { left: auto; right: 12px; top: 12px; width: 300px; max-height: calc(100vh - 80px); }
+  /* Below the workspace bar (tabs and name), which sits in the same corner. */
+  .import-panel { left: auto; right: 12px; top: 64px; width: 300px; max-height: calc(100vh - 140px); }
 }
 @media (max-width: 760px) {
   .app.importing .panel:not(.import-panel) { display: none; }
