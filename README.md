@@ -27,6 +27,8 @@ Cada ferramenta mostra a sua tecla no próprio botão (V, H, R, D, O, A, L, P, T
 
 ## Importar imagem (diagrama → formas editáveis)
 
+> **Desligado em produção.** Enquanto o reconhecimento está sendo afinado, a importação só existe ao desenvolver (`npm run dev`) e nos testes. A versão de produção (`npm run build`) não mostra o menu, não aceita arrastar/colar imagem e nem inclui os arquivos do OCR. Para gerar um build com ela ligada: `VITE_IMAGE_IMPORT=on npm run build`.
+
 Menu › **Importar imagem…**, ou **arraste a imagem para a tela**, ou **cole com `Ctrl+V`** (um print, por exemplo; sem imagem na área de transferência, `Ctrl+V` cola os elementos copiados como sempre). PNG, JPG, WebP, GIF ou BMP, até 20 MB. A imagem entra como **fundo de referência** (opacidade ajustável, pode ser escondida ou removida, uma por workspace, guardada no IndexedDB do navegador) e o app procura nela, **só no seu navegador, sem enviar nada**:
 
 - **formas fechadas** (retângulo, elipse, losango) com cor de traço e de fundo;

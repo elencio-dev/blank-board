@@ -18,6 +18,7 @@ import { ReferenceLayer, SuggestionGhosts } from './ImportOverlay';
 import { createImportFlow } from './importFlow';
 import { realImageTools, type ImageTools } from './imageTools';
 import { createIndexedDbStorage } from './referenceDb';
+import { IMAGE_IMPORT_ENABLED } from './features';
 import { useImageDrop } from './useImageDrop';
 import { useImportState } from './useImport';
 import { LinksPage } from './LinksPage';
@@ -36,12 +37,12 @@ export function createAppStore(): EditorStore {
   return createEditorStore({ measureText, measureFormula }, saved && open ? { elements: open.elements, theme: saved.theme } : undefined);
 }
 
-export function App({ store: given, imageTools }: { store?: EditorStore; /** Replaces the browser's image decoding and text reading (tests). */ imageTools?: ImageTools }) {
+export function App({ store: given, imageTools, imageImport = IMAGE_IMPORT_ENABLED }: { store?: EditorStore; /** Replaces the browser's image decoding and text reading (tests). */ imageTools?: ImageTools; /** Importing a picture; off in production builds (see features.ts). */ imageImport?: boolean }) {
   const store = useMemo(() => given ?? createAppStore(), [given]);
   const gestures = useMemo(() => new Gestures(store), [store]);
   // A store handed in (tests) starts from scratch; the real app restores what was saved.
   const ws = useMemo(() => new WorkspaceStore(store, given ? undefined : (loadWorkspaceData() ?? undefined)), [store, given]);
-  const reference = useMemo(() => new ReferenceStore(given ? createMemoryStorage() : createIndexedDbStorage()), [given]);
+  const reference = useMemo(() => new ReferenceStore(given || !imageImport ? createMemoryStorage() : createIndexedDbStorage()), [given, imageImport]);
   const importSession = useMemo(() => new ImportSession(store), [store]);
   const tools = useMemo(() => imageTools ?? realImageTools(), [imageTools]);
   const importFlow = useMemo(() => createImportFlow(store, reference, importSession, tools), [store, reference, importSession, tools]);
@@ -144,6 +145,7 @@ export function App({ store: given, imageTools }: { store?: EditorStore; /** Rep
 
   const dragging = useImageDrop({
     enabled: tab === 'board',
+    images: imageImport,
     onImage: (file) => void importFlow.importFile(file),
     onNotImage: () => notify('Só dá para soltar uma imagem (PNG, JPG, WebP, GIF ou BMP). Para abrir um quadro salvo, use Menu › Abrir.', true),
     onPlainPaste: () => !store.getState().editing && store.paste(),
@@ -155,7 +157,7 @@ export function App({ store: given, imageTools }: { store?: EditorStore; /** Rep
   return (
     <div className={importState.phase === 'review' ? 'app importing' : 'app'} data-theme={state.theme}>
       {tab === 'board' ? (
-        <Canvas store={store} gestures={gestures} underlay={<ReferenceLayer reference={reference} />} overlay={(zoom) => <SuggestionGhosts session={importSession} zoom={zoom} />} />
+        <Canvas store={store} gestures={gestures} underlay={imageImport ? <ReferenceLayer reference={reference} /> : undefined} overlay={imageImport ? (zoom) => <SuggestionGhosts session={importSession} zoom={zoom} /> : undefined} />
       ) : (
         <LinksPage ws={ws} />
       )}
@@ -169,7 +171,7 @@ export function App({ store: given, imageTools }: { store?: EditorStore; /** Rep
           <div className="menu" role="menu" {...menuKeys}>
             <button type="button" role="menuitem" onClick={() => { setMenu(false); actions.open(); }}>Abrir… <kbd>Ctrl+O</kbd></button>
             <button type="button" role="menuitem" onClick={() => { setMenu(false); actions.save(); }}>Salvar em arquivo <kbd>Ctrl+S</kbd></button>
-            <button type="button" role="menuitem" onClick={() => { setMenu(false); ws.setTab('board'); imageInput.current?.click(); }}>Importar imagem…</button>
+            {imageImport && <button type="button" role="menuitem" onClick={() => { setMenu(false); ws.setTab('board'); imageInput.current?.click(); }}>Importar imagem…</button>}
             <button type="button" role="menuitem" onClick={() => exportAs('png')}>Exportar PNG</button>
             <button type="button" role="menuitem" onClick={() => exportAs('svg')}>Exportar SVG</button>
             <hr />
@@ -186,7 +188,7 @@ export function App({ store: given, imageTools }: { store?: EditorStore; /** Rep
 
       {tab === 'board' && <Toolbar store={store} />}
       {tab === 'board' && <PropertiesPanel store={store} />}
-      {tab === 'board' && <ImportPanel session={importSession} reference={reference} flow={importFlow} store={store} />}
+      {imageImport && tab === 'board' && <ImportPanel session={importSession} reference={reference} flow={importFlow} store={store} />}
 
       {tab === 'board' && <div className="bottom-left">
         <button type="button" className="icon-btn" aria-label="Diminuir zoom" onClick={() => store.zoom(1 / 1.2, center)}><Icon name="minus" /></button>
@@ -207,7 +209,7 @@ export function App({ store: given, imageTools }: { store?: EditorStore; /** Rep
       )}
 
       {tab === 'board' && <FormulaDialog store={store} />}
-      {help && <HelpDialog onClose={() => setHelp(false)} />}
+      {help && <HelpDialog imageImport={imageImport} onClose={() => setHelp(false)} />}
       {mathError && <div className="toast" role="alert">Não foi possível carregar o renderizador de fórmulas. As fórmulas não aparecerão.</div>}
       {message?.error && (
         <div className="toast toast-error" role="alert">
@@ -216,18 +218,18 @@ export function App({ store: given, imageTools }: { store?: EditorStore; /** Rep
         </div>
       )}
       {message && !message.error && <div className="toast" role="status">{message.text}</div>}
-      {dragging && (
+      {imageImport && dragging && (
         <div className="drop-hint" role="status">
           Solte a imagem para importar
         </div>
       )}
-      <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden aria-label="Importar imagem" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void importFlow.importFile(file); }} />
+      {imageImport && <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden aria-label="Importar imagem" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void importFlow.importFile(file); }} />}
       <input ref={fileInput} type="file" accept=".json,application/json" hidden aria-label="Abrir arquivo" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
     </div>
   );
 }
 
-function HelpDialog({ onClose }: { onClose: () => void }) {
+function HelpDialog({ onClose, imageImport }: { onClose: () => void; imageImport: boolean }) {
   const dialog = useDialog<HTMLDivElement>(onClose);
   return (
     <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -240,7 +242,7 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
           <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Shift</kbd>+<kbd>Z</kbd> Desfazer / refazer</li>
           <li><kbd>Ctrl</kbd>+<kbd>C</kbd> <kbd>V</kbd> <kbd>D</kbd> Copiar, colar, duplicar (colar também importa uma imagem da área de transferência)</li>
           <li><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> No quadro: percorrer os elementos · <kbd>Enter</kbd> editar texto ou fórmula · <kbd>Esc</kbd> sair</li>
-          <li>Menu › <strong>Importar imagem…</strong>, ou arraste uma imagem para a tela: transforma um diagrama em imagem (PNG, JPG…) em formas, setas e textos para revisar</li>
+          {imageImport && <li>Menu › <strong>Importar imagem…</strong>, ou arraste uma imagem para a tela: transforma um diagrama em imagem (PNG, JPG…) em formas, setas e textos para revisar</li>}
           <li><kbd>Q</kbd> Manter a ferramenta ativa (cadeado)</li>
           <li><kbd>Delete</kbd> Apagar · <kbd>Setas</kbd> Mover</li>
           <li><kbd>Shift</kbd> Proporção fixa / ângulos de 15°</li>

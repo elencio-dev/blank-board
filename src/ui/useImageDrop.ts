@@ -8,7 +8,7 @@ const inField = (target: EventTarget | null) => target instanceof HTMLInputEleme
  * Lets a picture be dropped anywhere on the app, or pasted from the clipboard. `onPlainPaste` runs for a
  * paste with no image in it (so Ctrl+V still pastes copied elements). Returns whether a file is being dragged over.
  */
-export function useImageDrop({ enabled, onImage, onNotImage, onPlainPaste }: { enabled: boolean; onImage: (file: File) => void; onNotImage: () => void; onPlainPaste: () => void }): boolean {
+export function useImageDrop({ enabled, images = true, onImage, onNotImage, onPlainPaste }: { enabled: boolean; /** False: pictures are ignored (dropping is left to the browser) and a paste is always a plain one. */ images?: boolean; onImage: (file: File) => void; onNotImage: () => void; onPlainPaste: () => void }): boolean {
   const [dragging, setDragging] = useState(false);
   // The handlers read the latest callbacks without re-subscribing on every render.
   const latest = useRef({ onImage, onNotImage, onPlainPaste });
@@ -44,15 +44,17 @@ export function useImageDrop({ enabled, onImage, onNotImage, onPlainPaste }: { e
     };
     const paste = (e: ClipboardEvent) => {
       if (inField(e.target)) return;
-      const image = Array.from(e.clipboardData?.files ?? []).find(isImage);
+      const image = images ? Array.from(e.clipboardData?.files ?? []).find(isImage) : undefined;
       e.preventDefault();
       if (image) latest.current.onImage(image);
       else latest.current.onPlainPaste();
     };
-    window.addEventListener('dragenter', enter);
-    window.addEventListener('dragleave', leave);
-    window.addEventListener('dragover', over);
-    window.addEventListener('drop', drop);
+    if (images) {
+      window.addEventListener('dragenter', enter);
+      window.addEventListener('dragleave', leave);
+      window.addEventListener('dragover', over);
+      window.addEventListener('drop', drop);
+    }
     window.addEventListener('paste', paste);
     return () => {
       window.removeEventListener('dragenter', enter);
@@ -61,7 +63,7 @@ export function useImageDrop({ enabled, onImage, onNotImage, onPlainPaste }: { e
       window.removeEventListener('drop', drop);
       window.removeEventListener('paste', paste);
     };
-  }, [enabled]);
+  }, [enabled, images]);
 
   return dragging;
 }
