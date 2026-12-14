@@ -1,4 +1,4 @@
-import type { SceneElement } from './types';
+import type { Binding, SceneElement, Side } from './types';
 
 export const FILE_TYPE = 'quadro-com-formulas';
 export const FILE_VERSION = 1;
@@ -12,6 +12,22 @@ export interface SceneFile {
 export function serializeScene(elements: readonly SceneElement[]): string {
   const file: SceneFile = { type: FILE_TYPE, version: FILE_VERSION, elements: [...elements] };
   return JSON.stringify(file, null, 2);
+}
+
+const DEFAULT_STROKE = '#1e1e1e';
+const DEFAULT_FILL = 'transparent';
+const SIDES = new Set(['top', 'right', 'bottom', 'left']);
+// Plain colours only: hex, a colour name, rgb()/hsl(). Anything else (url(), quotes, ...) is replaced.
+const SAFE_COLOR = /^(?:transparent|#[0-9a-f]{3,8}|[a-z]{3,20}|(?:rgb|hsl)a?\([\d\s.,%/-]{1,40}\))$/i;
+
+function safeColor(value: unknown, fallback: string): string {
+  return typeof value === 'string' && SAFE_COLOR.test(value) ? value : fallback;
+}
+
+function safeBinding(value: unknown): Binding | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const b = value as Record<string, unknown>;
+  return typeof b.elementId === 'string' && typeof b.side === 'string' && SIDES.has(b.side) ? { elementId: b.elementId, side: b.side as Side } : null;
 }
 
 const TYPES = new Set(['rectangle', 'diamond', 'ellipse', 'line', 'arrow', 'freedraw', 'text', 'formula']);
@@ -51,6 +67,25 @@ export function parseScene(json: string): SceneElement[] {
   if (!file || file.type !== FILE_TYPE || !Array.isArray(file.elements)) {
     throw new Error('Este arquivo não é um quadro salvo por este app.');
   }
-  const elements = file.elements.filter(isElement);
-  return elements.map((el) => ({ ...el, roughness: (el as Partial<SceneElement>).roughness ?? 1 }) as SceneElement);
+  return file.elements.filter(isElement).map(clean);
+}
+
+/** Keeps only values the app understands, so a file made elsewhere cannot put odd things on the board. */
+function clean(el: SceneElement): SceneElement {
+  const raw = el as unknown as Record<string, unknown>;
+  const base = {
+    ...el,
+    roughness: (el as Partial<SceneElement>).roughness ?? 1,
+    strokeColor: safeColor(el.strokeColor, DEFAULT_STROKE),
+    backgroundColor: safeColor(el.backgroundColor, DEFAULT_FILL),
+  } as Record<string, unknown>;
+  if (el.type === 'line' || el.type === 'arrow' || el.type === 'freedraw') {
+    if (typeof raw.elbow !== 'boolean') delete base.elbow;
+    if (!isNumber(raw.bend)) delete base.bend;
+  }
+  if (el.type === 'arrow') {
+    base.startBinding = safeBinding(raw.startBinding);
+    base.endBinding = safeBinding(raw.endBinding);
+  }
+  return base as unknown as SceneElement;
 }

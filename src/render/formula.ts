@@ -41,8 +41,13 @@ export function loadMathJax(src = `${import.meta.env.BASE_URL}mathjax-tex-svg.js
       startup: { typeset: false },
       svg: { fontCache: 'none' },
       options: { enableMenu: false },
-      // Unknown commands must be errors, not red text, so the dialog can say the formula is wrong.
-      tex: { packages: { '[-]': ['noundefined'] } },
+      tex: {
+        // noundefined: unknown commands must be errors, not red text, so the dialog can say the formula is wrong.
+        // autoload and require: never fetch extensions while rendering. Several of them (html: \\href,
+        // \\class, \\style) make links and styles, and what a formula can do must not depend on which
+        // files happen to be served next to the app.
+        packages: { '[-]': ['noundefined', 'autoload', 'require'] },
+      },
     };
     const script = document.createElement('script');
     script.src = src;

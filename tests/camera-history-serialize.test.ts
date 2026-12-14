@@ -1,3 +1,4 @@
+import { reconcileBindings } from '../src/core/binding';
 import { describe, expect, it } from 'vitest';
 import { MAX_ZOOM, panBy, screenToScene, sceneToScreen, zoomAt } from '../src/core/camera';
 import { createElement } from '../src/core/elements';
@@ -76,5 +77,46 @@ describe('elbow arrows in files', () => {
     const a = { ...createElement('arrow', 0, 0), elbow: true, points: [[0, 0], [5, 0], [5, 5], [10, 5]] };
     const out = parseScene(serializeScene([a as never]));
     expect(out[0]).toMatchObject({ elbow: true });
+  });
+});
+
+describe('opening a file from someone else', () => {
+  const rect = () => ({ ...createElement('rectangle', 0, 0), width: 10, height: 10 });
+  const open = (els: unknown[]) => parseScene(JSON.stringify({ type: 'quadro-com-formulas', version: 1, elements: els }));
+
+  it('keeps ordinary colours', () => {
+    for (const c of ['#1e1e1e', '#fff', '#ffc9c9cc', 'red', 'transparent', 'rgb(1, 2, 3)', 'rgba(1,2,3,0.5)', 'hsl(10, 20%, 30%)']) {
+      expect(open([{ ...rect(), strokeColor: c }])[0]!.strokeColor, c).toBe(c);
+    }
+  });
+
+  it('replaces colours that could load something or break the markup, keeping the element', () => {
+    for (const c of ['url(https://evil.example/x.svg#a)', 'red" onload="alert(1)', 'javascript:1', 'expression(1)', '']) {
+      const [el] = open([{ ...rect(), strokeColor: c, backgroundColor: c }]);
+      expect(el, c).toBeDefined();
+      expect(el!.strokeColor, c).toBe('#1e1e1e');
+      expect(el!.backgroundColor, c).toBe('transparent');
+    }
+  });
+
+  it('drops arrow links that are not a real shape id and side, keeping the arrow', () => {
+    const arrow = { ...createElement('arrow', 0, 0), points: [[0, 0], [5, 5]] };
+    const [a] = open([{ ...arrow, startBinding: { elementId: 'x', side: 'bogus' }, endBinding: 'nope' }]);
+    expect(a).toMatchObject({ type: 'arrow', startBinding: null, endBinding: null });
+    const [b] = open([{ ...arrow, startBinding: { elementId: 'x', side: 'left' }, endBinding: { elementId: 5, side: 'top' } }]);
+    expect(b).toMatchObject({ startBinding: { elementId: 'x', side: 'left' }, endBinding: null });
+  });
+
+  it('ignores elbow and bend values of the wrong type', () => {
+    const arrow = { ...createElement('arrow', 0, 0), points: [[0, 0], [5, 5]] };
+    const [a] = open([{ ...arrow, elbow: 'yes', bend: 'half' }]) as unknown as Array<Record<string, unknown>>;
+    expect(a!.elbow).toBeUndefined();
+    expect(a!.bend).toBeUndefined();
+  });
+
+  it('a hostile file can no longer make editing throw', () => {
+    const r = rect();
+    const arrow = { ...createElement('arrow', 0, 0), points: [[0, 0], [5, 5]], startBinding: { elementId: r.id, side: 'bogus' } };
+    expect(() => reconcileBindings(open([r, arrow]))).not.toThrow();
   });
 });
