@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
 import type { EditorStore } from '../core/store';
 import type { Tool } from '../core/types';
+import { screenToScene } from '../core/camera';
+import { ICONS, ICON_NAMES } from '../core/iconLibrary';
 import { Icon } from './icons';
 import { useEditorState } from './useEditor';
 import { useEscape } from './useDismiss';
@@ -37,6 +39,10 @@ export function Toolbar({ store }: { store: EditorStore }) {
   const closeMore = useCallback(() => setMore(false), []);
   useEscape(more, closeMore);
   const menuKeys = useMenu<HTMLDivElement>(more, closeMore);
+  const [icons, setIcons] = useState(false);
+  const closeIcons = useCallback(() => setIcons(false), []);
+  useEscape(icons, closeIcons);
+  const iconKeys = useMenu<HTMLDivElement>(icons, closeIcons);
 
   return (
     <div className="toolbar" role="toolbar" aria-label="Ferramentas">
@@ -66,6 +72,33 @@ export function Toolbar({ store }: { store: EditorStore }) {
         </button>
       ))}
       <span className="toolbar-sep" aria-hidden="true" />
+      <div className="more-wrap">
+        <button type="button" className="tool" aria-label="Ícones" title="Ícones prontos para diagramas" aria-haspopup="menu" aria-expanded={icons} onClick={() => setIcons((o) => !o)}>
+          <Icon name="shapes" />
+        </button>
+        {icons && (
+          <div className="menu more-menu icon-menu" role="menu" aria-label="Ícones" {...iconKeys}>
+            {ICON_NAMES.map((name) => (
+              <button
+                key={name}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIcons(false);
+                  store.insertIcon(name, screenToScene(store.getState().camera, [window.innerWidth / 2, window.innerHeight / 2]));
+                }}
+              >
+                <span className="more-item">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    {ICONS[name].paths.map((d, i) => <path key={i} d={d} />)}
+                  </svg>
+                  {ICONS[name].label}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <div className="more-wrap">
         <button
           type="button"

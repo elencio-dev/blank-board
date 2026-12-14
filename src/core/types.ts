@@ -1,3 +1,5 @@
+import type { IconName } from './iconLibrary';
+
 export type Point = readonly [number, number];
 
 export type Tool =
@@ -94,7 +96,19 @@ export interface FormulaElement extends Common {
   fontSize: number;
 }
 
-export type SceneElement = ShapeElement | LinearElement | TextElement | FormulaElement;
+/** A picture, kept in the file as a data URL (PNG, JPEG, WebP or GIF only). */
+export interface ImageElement extends Common {
+  type: 'image';
+  src: string;
+}
+
+/** One of the built-in icons (see iconLibrary). */
+export interface IconElement extends Common {
+  type: 'icon';
+  name: IconName;
+}
+
+export type SceneElement = ShapeElement | LinearElement | TextElement | FormulaElement | ImageElement | IconElement;
 
 export interface Camera {
   /** Scene coordinate shown at the top-left corner of the viewport. */

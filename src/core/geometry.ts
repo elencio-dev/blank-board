@@ -165,6 +165,8 @@ export function hitTest(el: SceneElement, point: Point, tolerance: number): bool
       return nearPolyline([p[0] - el.x, p[1] - el.y], isCurved(el) ? curvedPoints(el.points, el.curve) : (el.points as Point[]), pad, false);
     case 'text':
     case 'formula':
+    case 'image':
+    case 'icon':
       return p[0] >= el.x - tolerance && p[0] <= el.x + el.width + tolerance && p[1] >= el.y - tolerance && p[1] <= el.y + el.height + tolerance;
   }
 }

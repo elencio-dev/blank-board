@@ -1,4 +1,5 @@
 import { isCurved } from './geometry';
+import { ICONS } from './iconLibrary';
 import type { Binding, SceneElement } from './types';
 
 const NAMES = {
@@ -29,6 +30,10 @@ function baseKind(el: SceneElement): string {
       return `Texto ${quoted(el.text)}`;
     case 'formula':
       return `Fórmula ${el.latex.length > MAX_TEXT ? `${el.latex.slice(0, MAX_TEXT)}…` : el.latex}`;
+    case 'image':
+      return 'Imagem';
+    case 'icon':
+      return `Ícone ${ICONS[el.name].label.toLowerCase()}`;
     case 'arrow':
       return el.elbow ? 'Seta em ângulo' : isCurved(el) ? 'Seta curva' : NAMES.arrow;
     default:

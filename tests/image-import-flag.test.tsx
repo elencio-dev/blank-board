@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from '../src/core/elements';
@@ -42,29 +42,29 @@ describe('image import switched off (production)', () => {
     expect(screen.queryByText(/arraste uma imagem para a tela/)).not.toBeInTheDocument();
   });
 
-  it('dropping an image does nothing: no hint, no analysis, and the browser is not stopped from handling it', () => {
+  it('dropping an image never starts the analysis: no import hint, and the picture just goes on the board', async () => {
     const t = tools();
-    render(<App store={store()} imageTools={t} imageImport={false} />);
-    const over = new Event('dragover', { cancelable: true, bubbles: true });
-    Object.defineProperty(over, 'dataTransfer', { value: { files: [png()], types: ['Files'] } });
-    document.body.dispatchEvent(over);
-    expect(over.defaultPrevented).toBe(false);
+    const s = store();
+    render(<App store={s} imageTools={t} imageImport={false} pictureTools={{ load: async () => ({ src: 'data:image/png;base64,AAAA', width: 20, height: 20 }) }} />);
     fireEvent.dragEnter(document.body, { dataTransfer: { files: [png()], types: ['Files'] } });
     expect(screen.queryByText('Solte a imagem para importar')).not.toBeInTheDocument();
     fireEvent.drop(document.body, { dataTransfer: { files: [png()], types: ['Files'] } });
+    await waitFor(() => expect(s.getState().elements).toHaveLength(1));
+    expect(s.getState().elements[0]!.type).toBe('image');
     expect(t.decode).not.toHaveBeenCalled();
   });
 
-  it('pasting never imports a picture; Ctrl+V keeps pasting copied elements', () => {
+  it('pasting a picture never starts the analysis; Ctrl+V with no picture keeps pasting copied elements', () => {
     const s = store();
     const t = tools();
     render(<App store={s} imageTools={t} imageImport={false} />);
     s.setElements([{ ...createElement('rectangle', 0, 0), id: 'a', width: 50, height: 50 } as SceneElement]);
     act(() => s.select(['a']));
     s.copy();
+    fireEvent.paste(document.body, { clipboardData: { files: [], types: [] } });
+    expect(s.getState().elements).toHaveLength(2); // the copied element, as before
     fireEvent.paste(document.body, { clipboardData: { files: [png()], types: ['Files'] } });
     expect(t.decode).not.toHaveBeenCalled();
-    expect(s.getState().elements).toHaveLength(2); // the copied element, as before
   });
 
   it('the rest of the app is untouched: the board and its tools are still there', () => {

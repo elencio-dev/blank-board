@@ -4,6 +4,7 @@ import { rotateTransform } from '../core/rotation';
 import { isMathReady, onMathReady, renderLatex } from './formula';
 import { elementPaths, freehandPath } from './shapes';
 import { anchorOf } from '../core/geometry';
+import { ICONS } from '../core/iconLibrary';
 import { DEFAULT_LABEL_SIZE, LINE_HEIGHT, fontFamilyOf } from './text';
 
 /** One element as SVG. Used by the board and by the SVG/PNG export, so they always match. */
@@ -55,6 +56,18 @@ function Plain({ el }: { el: SceneElement }) {
     }
     case 'formula':
       return <FormulaView el={el} />;
+    case 'image':
+      return <image href={el.src} x={el.x} y={el.y} width={el.width} height={el.height} preserveAspectRatio="none" opacity={opacity} />;
+    case 'icon': {
+      const scale = el.width / 24;
+      return (
+        <g transform={`translate(${el.x} ${el.y}) scale(${scale})`} fill="none" stroke={el.strokeColor} strokeWidth={el.strokeWidth / scale} strokeLinecap="round" strokeLinejoin="round" opacity={opacity}>
+          {ICONS[el.name].paths.map((d, i) => (
+            <path key={i} d={d} />
+          ))}
+        </g>
+      );
+    }
     default:
       return (
         <g opacity={opacity} strokeLinecap="round" strokeLinejoin="round">

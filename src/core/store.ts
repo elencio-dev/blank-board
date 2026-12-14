@@ -4,6 +4,10 @@ import { INITIAL_CAMERA, panBy, zoomAt } from './camera';
 import { DEFAULT_STYLE, createElement, hasFont, newId, randomSeed } from './elements';
 import { DEFAULT_CURVE, ROUND_RADIUS, anchorOf, isCurved } from './geometry';
 import { MAX_LABEL } from './serialize';
+import type { IconName } from './iconLibrary';
+
+const MAX_PICTURE = 400;
+const ICON_SIZE = 64;
 import { rotateElements } from './rotation';
 import { emptyHistory, record, redo as redoHistory, undo as undoHistory, type History } from './history';
 import type { Binding, Bounds, Camera, Point, SceneElement, Style, Tool } from './types';
@@ -385,6 +389,23 @@ export class EditorStore {
   }
 
   // ----- text and formula editing -----
+
+  /** Puts a picture on the board, centred at `at`, at most 400 on its long side, and selects it. */
+  insertImage(src: string, width: number, height: number, at: Point): void {
+    const scale = Math.min(1, MAX_PICTURE / Math.max(width, height, 1));
+    const w = Math.max(1, Math.round(width * scale));
+    const h = Math.max(1, Math.round(height * scale));
+    const base = createElement('rectangle', at[0] - w / 2, at[1] - h / 2, this.state.style);
+    const el = { ...base, type: 'image', src, width: w, height: h, backgroundColor: 'transparent' } as unknown as SceneElement;
+    this.change([...this.state.elements, el], [el.id]);
+  }
+
+  /** Puts one of the built-in icons on the board, centred at `at`, and selects it. */
+  insertIcon(name: IconName, at: Point): void {
+    const base = createElement('rectangle', at[0] - ICON_SIZE / 2, at[1] - ICON_SIZE / 2, this.state.style);
+    const el = { ...base, type: 'icon', name, width: ICON_SIZE, height: ICON_SIZE, backgroundColor: 'transparent' } as unknown as SceneElement;
+    this.change([...this.state.elements, el], [el.id]);
+  }
 
   /** Sets or clears the text inside a shape or on an arrow. */
   setLabel(id: string, raw: string): void {

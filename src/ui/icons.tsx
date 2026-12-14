@@ -18,6 +18,7 @@ const PATHS: Record<string, string> = {
   redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3',
   lock: 'M7 11h10v9H7z M9 11V8a3 3 0 016 0v3',
   unlock: 'M7 11h10v9H7z M9 11V8a3 3 0 015.6-1.5',
+  shapes: 'M4 4h7v7H4z M15.5 4a3.5 3.5 0 100 7 3.5 3.5 0 000-7z M12 14l4 7H8z',
   more: 'M12 5h.01M12 12h.01M12 19h.01',
   menu: 'M4 7h16M4 12h16M4 17h16',
   trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',

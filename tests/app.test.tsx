@@ -313,7 +313,7 @@ describe('toolbar layout (like Excalidraw)', () => {
     renderApp();
     const bar = screen.getByRole('toolbar', { name: 'Ferramentas' });
     const names = within(bar).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
-    expect(names).toEqual(['Manter a ferramenta ativa', 'Mover o quadro', 'Selecionar', 'Retângulo', 'Losango', 'Elipse', 'Seta', 'Linha', 'Lápis', 'Texto', 'Fórmula', 'Borracha', 'Mais ferramentas']);
+    expect(names).toEqual(['Manter a ferramenta ativa', 'Mover o quadro', 'Selecionar', 'Retângulo', 'Losango', 'Elipse', 'Seta', 'Linha', 'Lápis', 'Texto', 'Fórmula', 'Borracha', 'Ícones', 'Mais ferramentas']);
   });
 
   it('shows the key letter small on each tool', () => {

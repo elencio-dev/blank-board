@@ -1,4 +1,5 @@
 import { MAX_CURVE } from './geometry';
+import { isIconName } from './iconLibrary';
 
 export const MAX_LABEL = 300;
 
@@ -34,7 +35,11 @@ function safeBinding(value: unknown): Binding | null {
   return typeof b.elementId === 'string' && typeof b.side === 'string' && SIDES.has(b.side) ? { elementId: b.elementId, side: b.side as Side } : null;
 }
 
-const TYPES = new Set(['rectangle', 'diamond', 'ellipse', 'line', 'arrow', 'freedraw', 'text', 'formula']);
+const TYPES = new Set(['rectangle', 'diamond', 'ellipse', 'line', 'arrow', 'freedraw', 'text', 'formula', 'image', 'icon']);
+
+/** Only these picture formats, only as base64 data (never a link, never SVG, which can carry scripts), and not huge. */
+export const MAX_IMAGE_CHARS = 4_000_000;
+const IMAGE_SRC = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
@@ -56,6 +61,8 @@ function isElement(value: unknown): value is SceneElement {
   }
   if (el.type === 'text') return typeof el.text === 'string' && isNumber(el.fontSize);
   if (el.type === 'formula') return typeof el.latex === 'string' && isNumber(el.fontSize);
+  if (el.type === 'image') return typeof el.src === 'string' && el.src.length <= MAX_IMAGE_CHARS && IMAGE_SRC.test(el.src);
+  if (el.type === 'icon') return isIconName(el.name);
   return true;
 }
 

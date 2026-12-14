@@ -200,7 +200,7 @@ export class Gestures {
     if (group) {
       const originals = this.store.getSelected();
       // Text, formulas and turned shapes cannot be stretched out of proportion.
-      const uniform = originals.some((el) => el.type === 'text' || el.type === 'formula' || angleOf(el) !== 0);
+      const uniform = originals.some((el) => el.type === 'text' || el.type === 'formula' || el.type === 'image' || el.type === 'icon' || angleOf(el) !== 0);
       this.gesture = { kind: 'groupResize', ids: new Set(originals.map((x) => x.id)), handle: group.handle, box: group.box, originals, uniform, before: state.elements };
       return;
     }
@@ -390,7 +390,7 @@ export class Gestures {
   }
 
   private resizeSelection(g: Extract<Gesture, { kind: 'resize' }>, e: PointerInfo): void {
-    const keepRatio = e.shift || g.original.type === 'text' || g.original.type === 'formula';
+    const keepRatio = e.shift || g.original.type === 'text' || g.original.type === 'formula' || g.original.type === 'image' || g.original.type === 'icon';
     const angle = angleOf(g.original);
     const center = boundsCenter(g.bounds);
     // Resize in the element's own frame, then move the box so the side that was not dragged stays put.

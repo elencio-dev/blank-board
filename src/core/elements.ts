@@ -53,6 +53,10 @@ export function createElement(type: SceneElement['type'], x: number, y: number, 
       return { ...common, type, text: '', fontSize: style.fontSize };
     case 'formula':
       return { ...common, type, latex: '', fontSize: style.fontSize };
+    case 'image':
+      return { ...common, type, src: '' };
+    case 'icon':
+      return { ...common, type, name: 'database' };
   }
 }
 
