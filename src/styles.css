@@ -170,6 +170,12 @@ kbd { font: 11px ui-monospace, monospace; background: var(--accent-soft); border
 .panel-toggle { display: none; align-items: center; justify-content: space-between; gap: 8px; width: 100%; border: 0; background: transparent; padding: 0; font-weight: 600; }
 
 /* Small screens: the top row holds the menu button and the workspace bar; the toolbar goes below. */
+/* Medium screens: keep the toolbar clear of the menu button and the workspace bar by making it tighter and moving it left. */
+@media (min-width: 761px) and (max-width: 1240px) {
+  .toolbar { left: 72px; transform: none; max-width: calc(100vw - 400px); }
+  .tool { width: 34px; height: 38px; }
+}
+
 @media (max-width: 760px) {
   .workspace-bar { top: 12px; left: 64px; right: 12px; justify-content: flex-end; }
   .workspace-switch { flex: 1; min-width: 0; }

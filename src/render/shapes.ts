@@ -118,9 +118,19 @@ export function elementPaths(el: SceneElement): PathSpec[] {
       if (el.type === 'arrow') {
         // A curve ends going in the direction from its control point, not from the other end.
         const heads = (el as LinearElement).heads;
-        const drawHead = (head: Point[]) => specs.push(...toSpecs(generator.linearPath(head.map((p): [number, number] => [p[0], p[1]]), { ...o, fill: undefined })));
-        if (heads !== 'start' && heads !== 'none') for (const head of arrowHead(bent ? [through, to] : abs)) drawHead(head);
-        if (heads === 'start' || heads === 'both') for (const head of arrowHead(bent ? [through, from] : [...abs].reverse())) drawHead(head);
+        const filled = (el as LinearElement).tip === 'filled';
+        const drawHead = (arms: Point[][]) => {
+          if (arms.length < 2) return;
+          if (filled) {
+            // A solid triangle (the two arms and the tip) in the stroke colour; one path, no outline.
+            const [p1, tip] = [arms[0]![0]!, arms[0]![1]!];
+            const p2 = arms[1]![0]!;
+            const d = `M ${p1[0]} ${p1[1]} L ${tip[0]} ${tip[1]} L ${p2[0]} ${p2[1]} Z`;
+            specs.push({ d, stroke: el.strokeColor, strokeWidth: el.strokeWidth, fill: el.strokeColor });
+          } else for (const arm of arms) specs.push(...toSpecs(generator.linearPath(arm.map((p): [number, number] => [p[0], p[1]]), { ...o, fill: undefined })));
+        };
+        if (heads !== 'start' && heads !== 'none') drawHead(arrowHead(bent ? [through, to] : abs));
+        if (heads === 'start' || heads === 'both') drawHead(arrowHead(bent ? [through, from] : [...abs].reverse()));
       }
       break;
     }

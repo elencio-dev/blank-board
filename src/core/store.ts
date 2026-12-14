@@ -269,6 +269,20 @@ export class EditorStore {
     this.change(next);
   }
 
+  /** Open (two lines) or filled (solid triangle) tips on the selected arrows. */
+  setArrowTip(tip: 'open' | 'filled'): void {
+    const ids = new Set(this.state.selectedIds);
+    const before = this.state.elements;
+    const next = before.map((el) => {
+      if (!ids.has(el.id) || el.type !== 'arrow') return el;
+      const { tip: current, ...rest } = el;
+      if ((current ?? 'open') === tip) return el;
+      return tip === 'open' ? rest : { ...rest, tip };
+    });
+    if (next.every((e, i) => e === before[i])) return;
+    this.change(next);
+  }
+
   /** Where the selected arrows have their heads: the end (the default), the start, both or none. */
   setArrowHeads(heads: 'end' | 'start' | 'both' | 'none'): void {
     const ids = new Set(this.state.selectedIds);

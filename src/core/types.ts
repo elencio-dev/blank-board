@@ -78,6 +78,8 @@ export interface LinearElement extends Common {
   bend?: number;
   /** Arrows and lines: text shown on the middle of the stroke. */
   label?: string;
+  /** Arrows only: a solid triangle tip instead of the open one. Absent means open. */
+  tip?: 'filled';
   /** Arrows only: where the arrowheads are. Absent means one at the end. */
   heads?: 'start' | 'both' | 'none';
   /** Arrows only: the shapes the ends are attached to. They follow when the shapes move. */

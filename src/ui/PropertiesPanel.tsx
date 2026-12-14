@@ -131,6 +131,17 @@ export function PropertiesPanel({ store }: { store: EditorStore }) {
         />
       )}
       {selected.some((e) => e.type === 'arrow') && (
+        <Choice
+          label="Formato da ponta"
+          options={[
+            { value: 'open', label: 'Aberta' },
+            { value: 'filled', label: 'Cheia' },
+          ]}
+          value={(selected.find((e) => e.type === 'arrow') as { tip?: 'filled' }).tip ?? 'open'}
+          onPick={(v) => store.setArrowTip(v)}
+        />
+      )}
+      {selected.some((e) => e.type === 'arrow') && (
         <Choice label="Pontas" options={ARROW_HEADS} value={(selected.find((e) => e.type === 'arrow') as { heads?: 'end' | 'start' | 'both' | 'none' }).heads ?? 'end'} onPick={(v) => store.setArrowHeads(v)} />
       )}
       {selected.some((e) => e.type === 'rectangle') && (
