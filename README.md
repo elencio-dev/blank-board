@@ -92,6 +92,11 @@ Com a ferramenta **Fórmula** (tecla `F`), clique no quadro e escreva em LaTeX. 
 
 A renderização usa o MathJax (SVG, sem fontes externas), copiado de `node_modules` para `public/` automaticamente.
 
+## Testes
+
+- `npm test`: testes de unidade (Vitest, jsdom).
+- `npm run test:e2e`: testes no navegador real (Playwright/Chromium) contra o build de produção, com a política de segurança (CSP) ativa. Na primeira vez: `npx playwright install chromium`.
+
 ## Estrutura
 
 - `src/core`: modelo, geometria, câmera, histórico, gestos e persistência. Não depende de React nem do navegador, e é testado sozinho.
