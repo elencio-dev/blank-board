@@ -1,14 +1,15 @@
 import { rotatePoint } from './angle';
 import { isLinear } from './elements';
 import { getBounds } from './geometry';
+import { angleOf, boundsCenter } from './rotation';
 import type { Binding, Bounds, LinearElement, Point, SceneElement, Side } from './types';
 
-export type Axis = 'h' | 'v';
+type Axis = 'h' | 'v';
 
 export const BIND_MARGIN_PX = 10;
 
 /** Shapes, text and formulas can hold arrows; lines and free drawings cannot. */
-export function isBindable(el: SceneElement): boolean {
+function isBindable(el: SceneElement): boolean {
   return !isLinear(el);
 }
 
@@ -16,16 +17,8 @@ export function canBind(el: SceneElement): el is LinearElement {
   return el.type === 'arrow';
 }
 
-export function axisOf(side: Side): Axis {
+function axisOf(side: Side): Axis {
   return side === 'left' || side === 'right' ? 'h' : 'v';
-}
-
-function angleOf(el: SceneElement): number {
-  return isLinear(el) ? 0 : (el.angle ?? 0);
-}
-
-function centerOf(b: Bounds): Point {
-  return [b.x + b.width / 2, b.y + b.height / 2];
 }
 
 /** The middle of one side of the element's box, where that side really is on the board. */
@@ -46,7 +39,7 @@ export function sidePoint(el: SceneElement, side: Side): Point {
       p = [b.x + b.width, b.y + b.height / 2];
       break;
   }
-  return rotatePoint(p, centerOf(b), angleOf(el));
+  return rotatePoint(p, boundsCenter(b), angleOf(el));
 }
 
 const SIDES: Side[] = ['top', 'right', 'bottom', 'left'];
@@ -75,13 +68,13 @@ function nearestSide(b: Bounds, p: Point): Side {
 }
 
 /** The shape under `p` (with a little margin around it) and the side nearest to `p`. */
-export function findBinding(elements: readonly SceneElement[], p: Point, margin: number): Binding | null {
+export function findBinding(elements: readonly SceneElement[], p: Point, margin: number, excludeId?: string): Binding | null {
   for (let i = elements.length - 1; i >= 0; i--) {
     const el = elements[i]!;
-    if (!isBindable(el)) continue;
+    if (el.id === excludeId || !isBindable(el)) continue;
     const b = getBounds(el);
     // Look in the shape's own frame, so a turned shape attaches to the side you can see.
-    const q = rotatePoint(p, centerOf(b), -angleOf(el));
+    const q = rotatePoint(p, boundsCenter(b), -angleOf(el));
     if (q[0] >= b.x - margin && q[0] <= b.x + b.width + margin && q[1] >= b.y - margin && q[1] <= b.y + b.height + margin) {
       return { elementId: el.id, side: nearestSide(b, q) };
     }
@@ -154,13 +147,16 @@ export function reconcileBindings(elements: readonly SceneElement[]): readonly S
 }
 
 /** Arrows that move without the shapes they are attached to come loose. */
-export function detachMoved(elements: readonly SceneElement[], movedIds: ReadonlySet<string>): SceneElement[] {
-  return elements.map((el) => {
+export function detachMoved(elements: readonly SceneElement[], movedIds: ReadonlySet<string>): readonly SceneElement[] {
+  let changed = false;
+  const next = elements.map((el) => {
     if (el.type !== 'arrow' || !movedIds.has(el.id)) return el;
     const keep = (b: Binding | null | undefined) => (b && movedIds.has(b.elementId) ? b : null);
     const startBinding = keep(el.startBinding);
     const endBinding = keep(el.endBinding);
     if (sameBinding(startBinding, el.startBinding) && sameBinding(endBinding, el.endBinding)) return el;
+    changed = true;
     return { ...el, startBinding, endBinding };
   });
+  return changed ? next : elements;
 }

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { EditorStore } from '../core/store';
 import type { Tool } from '../core/types';
 import { Icon } from './icons';
 import { useEditorState } from './useEditor';
+import { useEscape } from './useDismiss';
 
 export const TOOLS: Array<{ tool: Tool; label: string; key: string; digit?: string }> = [
   { tool: 'hand', digit: '2', label: 'Mover o quadro', key: 'H' },
@@ -29,12 +30,8 @@ export function Toolbar({ store }: { store: EditorStore }) {
   const [more, setMore] = useState(false);
   const moreActive = MORE_TOOLS.some((t) => t.tool === tool);
 
-  useEffect(() => {
-    if (!more) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMore(false);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [more]);
+  const closeMore = useCallback(() => setMore(false), []);
+  useEscape(more, closeMore);
 
   return (
     <div className="toolbar" role="toolbar" aria-label="Ferramentas">

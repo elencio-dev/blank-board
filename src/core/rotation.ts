@@ -3,8 +3,6 @@ import { isLinear } from './elements';
 import { getBounds, unionBounds } from './geometry';
 import type { Bounds, LinearElement, Point, SceneElement } from './types';
 
-export { rotatePoint, normalizeAngle } from './angle';
-
 export const ROTATE_HANDLE_PX = 24;
 
 export function boundsCenter(b: Bounds): Point {
@@ -12,7 +10,7 @@ export function boundsCenter(b: Bounds): Point {
 }
 
 /** Centre of the element's own (unrotated) box, which is what it turns around. */
-export function centerOf(el: SceneElement): Point {
+function centerOf(el: SceneElement): Point {
   return boundsCenter(getBounds(el));
 }
 
@@ -21,7 +19,7 @@ export function angleOf(el: SceneElement): number {
 }
 
 /** The corners of the element's box as they appear on the board. */
-export function cornersOf(el: SceneElement): Point[] {
+function cornersOf(el: SceneElement): Point[] {
   const b = getBounds(el);
   const c = boundsCenter(b);
   const a = angleOf(el);
@@ -38,6 +36,14 @@ export function getAABB(el: SceneElement): Bounds {
   const x = Math.min(...xs);
   const y = Math.min(...ys);
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
+
+/** `rotate(deg cx cy)` for an SVG transform, or undefined when the element is not turned. */
+export function rotateTransform(el: SceneElement): string | undefined {
+  const angle = angleOf(el);
+  if (!angle) return undefined;
+  const [cx, cy] = centerOf(el);
+  return `rotate(${(angle * 180) / Math.PI} ${cx} ${cy})`;
 }
 
 export function selectionAABB(list: readonly SceneElement[]): Bounds | null {

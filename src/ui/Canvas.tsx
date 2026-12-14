@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { screenToScene } from '../core/camera';
 import { HANDLES, bendHandlePosition, getBounds, handlePosition } from '../core/geometry';
-import { ROTATE_HANDLE_PX, angleOf, boundsCenter, selectionAABB } from '../core/rotation';
+import { isLinear } from '../core/elements';
+import { ROTATE_HANDLE_PX, boundsCenter, rotateTransform, selectionAABB } from '../core/rotation';
 import type { Gestures, PointerInfo } from '../core/gestures';
 import type { EditorStore } from '../core/store';
 import type { Point } from '../core/types';
@@ -60,6 +61,7 @@ export function Canvas({ store, gestures }: { store: EditorStore; gestures: Gest
 
   const selected = store.getSelected();
   const box = selectionAABB(selected);
+  const bend = selected.length === 1 && !editing ? bendHandlePosition(selected[0]!) : null;
   const handleSize = 9 / camera.zoom;
   const cursor = space.current ? 'grab' : (CURSORS[tool] ?? 'crosshair');
 
@@ -104,22 +106,21 @@ export function Canvas({ store, gestures }: { store: EditorStore; gestures: Gest
             <g className="selection" pointerEvents="none">
               {selected.map((el) => {
                 const b = getBounds(el);
-                const c = boundsCenter(b);
                 return (
-                  <rect key={el.id} x={b.x - 4} y={b.y - 4} width={b.width + 8} height={b.height + 8} className="selection-box" strokeWidth={1 / camera.zoom} transform={`rotate(${(angleOf(el) * 180) / Math.PI} ${c[0]} ${c[1]})`} />
+                  <rect key={el.id} x={b.x - 4} y={b.y - 4} width={b.width + 8} height={b.height + 8} className="selection-box" strokeWidth={1 / camera.zoom} transform={rotateTransform(el)} />
                 );
               })}
               {selected.length === 1 && (selected[0]!.type === 'arrow' || selected[0]!.type === 'line') &&
                 [selected[0]!.points[0]!, selected[0]!.points[selected[0]!.points.length - 1]!].map((pt, i) => (
                   <circle key={i} cx={selected[0]!.x + pt[0]} cy={selected[0]!.y + pt[1]} r={handleSize / 1.6} className="handle endpoint" strokeWidth={1 / camera.zoom} />
                 ))}
-              {selected.length === 1 && selected[0]!.type !== 'arrow' && selected[0]!.type !== 'line' && selected[0]!.type !== 'freedraw' && (() => {
+              {selected.length === 1 && !isLinear(selected[0]!) && (() => {
                 const el = selected[0]!;
                 const b = getBounds(el);
                 const c = boundsCenter(b);
                 const reach = ROTATE_HANDLE_PX / camera.zoom;
                 return (
-                  <g transform={`rotate(${(angleOf(el) * 180) / Math.PI} ${c[0]} ${c[1]})`}>
+                  <g transform={rotateTransform(el)}>
                     {HANDLES.map((h) => {
                       const [hx, hy] = handlePosition(b, h);
                       return <rect key={h} x={hx - handleSize / 2} y={hy - handleSize / 2} width={handleSize} height={handleSize} className="handle" strokeWidth={1 / camera.zoom} />;
@@ -131,8 +132,8 @@ export function Canvas({ store, gestures }: { store: EditorStore; gestures: Gest
               })()}
             </g>
           )}
-          {selected.length === 1 && !editing && bendHandlePosition(selected[0]!) && (
-            <circle cx={bendHandlePosition(selected[0]!)![0]} cy={bendHandlePosition(selected[0]!)![1]} r={handleSize / 1.6} className="handle bend" strokeWidth={1 / camera.zoom} pointerEvents="none" />
+          {bend && (
+            <circle cx={bend[0]} cy={bend[1]} r={handleSize / 1.6} className="handle bend" strokeWidth={1 / camera.zoom} pointerEvents="none" />
           )}
           {marquee && <rect x={marquee.x} y={marquee.y} width={marquee.width} height={marquee.height} className="marquee" strokeWidth={1 / camera.zoom} pointerEvents="none" />}
         </g>

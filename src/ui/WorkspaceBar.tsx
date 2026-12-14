@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { WorkspaceStore } from '../core/workspaces';
+import { useEscape } from './useDismiss';
 import { useWorkspaceState } from './useWorkspaces';
 
 type NameDialog = { mode: 'create' | 'rename'; value: string } | null;
@@ -11,12 +12,8 @@ export function WorkspaceBar({ ws }: { ws: WorkspaceStore }) {
   const [dialog, setDialog] = useState<NameDialog>(null);
   const active = ws.active();
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+  const closeMenu = useCallback(() => setOpen(false), []);
+  useEscape(open, closeMenu);
 
   const remove = () => {
     setOpen(false);

@@ -1,20 +1,11 @@
 import type { EditorStore } from '../core/store';
 import type { Tool } from '../core/types';
+import { ALL_TOOLS } from './Toolbar';
 
-const KEY_TO_TOOL: Record<string, Tool> = {
-  v: 'select', '1': 'select',
-  h: 'hand', '2': 'hand',
-  r: 'rectangle', '3': 'rectangle',
-  d: 'diamond', '4': 'diamond',
-  o: 'ellipse', '5': 'ellipse',
-  a: 'arrow', '6': 'arrow',
-  l: 'line', '7': 'line',
-  c: 'elbow',
-  p: 'freedraw', '8': 'freedraw',
-  t: 'text', '9': 'text',
-  f: 'formula',
-  e: 'eraser', '0': 'eraser',
-};
+/** Letter and digit keys of every tool, taken from the toolbar so the two cannot drift apart. */
+const KEY_TO_TOOL: Record<string, Tool> = Object.fromEntries(
+  ALL_TOOLS.flatMap((t) => [[t.key.toLowerCase(), t.tool], ...('digit' in t && t.digit ? [[t.digit, t.tool]] : [])]),
+);
 
 export interface ShortcutActions {
   save: () => void;

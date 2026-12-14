@@ -1,18 +1,19 @@
 import { memo, useSyncExternalStore } from 'react';
 import type { FormulaElement, SceneElement } from '../core/types';
+import { rotateTransform } from '../core/rotation';
 import { isMathReady, onMathReady, renderLatex } from './formula';
 import { elementPaths, freehandPath } from './shapes';
 import { FONT_FAMILY, LINE_HEIGHT } from './text';
 
 /** One element as SVG. Used by the board and by the SVG/PNG export, so they always match. */
 export const ElementView = memo(function ElementView({ el }: { el: SceneElement }) {
-  const angle = el.type === 'line' || el.type === 'arrow' || el.type === 'freedraw' ? 0 : (el.angle ?? 0);
-  if (!angle) return <Plain el={el} />;
-  const degrees = (angle * 180) / Math.PI;
-  return (
-    <g transform={`rotate(${degrees} ${el.x + el.width / 2} ${el.y + el.height / 2})`}>
+  const transform = rotateTransform(el);
+  return transform ? (
+    <g transform={transform}>
       <Plain el={el} />
     </g>
+  ) : (
+    <Plain el={el} />
   );
 });
 

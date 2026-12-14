@@ -1,7 +1,7 @@
-import { rotatePoint } from './angle';
+import { normalizeAngle, rotatePoint } from './angle';
 import { BIND_MARGIN_PX, canBind, detachMoved, findBinding, routeArrow, sideFor, sidePoint } from './binding';
 import { createElement, isLinear } from './elements';
-import { ROTATE_HANDLE_PX, angleOf, boundsCenter, getAABB, normalizeAngle, rotateHandlePosition } from './rotation';
+import { ROTATE_HANDLE_PX, angleOf, boundsCenter, getAABB, rotateHandlePosition, selectionAABB } from './rotation';
 import {
   applyBounds,
   bendHandlePosition,
@@ -232,7 +232,7 @@ export class Gestures {
       if (Math.hypot(point[0] - last[0], point[1] - last[1]) < 1 / this.zoom) return;
       next = { ...current, points: [...current.points, point] };
     } else if (current.type === 'arrow') {
-      const endBinding = findBinding(state.elements.filter((x) => x.id !== g.startBinding?.elementId), p, BIND_MARGIN_PX / this.zoom);
+      const endBinding = findBinding(state.elements, p, BIND_MARGIN_PX / this.zoom, g.startBinding?.elementId);
       const target = endBinding ? state.elements.find((x) => x.id === endBinding.elementId) : undefined;
       if (e.shift && !endBinding && !current.elbow) p = snapAngle(g.start, p);
       const end: Point = endBinding && target ? sidePoint(target, endBinding.side) : p;
@@ -280,7 +280,7 @@ export class Gestures {
     const first = el.points[0]!;
     const last = el.points[el.points.length - 1]!;
     const fixed: Point = g.which === 'end' ? [el.x + first[0], el.y + first[1]] : [el.x + last[0], el.y + last[1]];
-    const binding = canBind(el) ? findBinding(list.filter((x) => x.id !== g.id), p, BIND_MARGIN_PX / this.zoom) : null;
+    const binding = canBind(el) ? findBinding(list, p, BIND_MARGIN_PX / this.zoom, g.id) : null;
     const target = binding ? list.find((x) => x.id === binding.elementId) : undefined;
     const moving: Point = binding && target ? sidePoint(target, binding.side) : p;
     this.store.setBindHover(binding?.elementId ?? null);
@@ -420,7 +420,7 @@ export class Gestures {
 
   selectionBounds(): Bounds | null {
     const selected = this.store.getSelected();
-    return selected.length === 0 ? null : unionBounds(selected.map(getAABB));
+    return selectionAABB(selected);
   }
 }
 
