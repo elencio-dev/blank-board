@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadWorkspaceData, saveWorkspaceData } from '../core/persist';
 import { Gestures } from '../core/gestures';
+import { ImportSession } from '../core/importSession';
+import { ReferenceStore, createMemoryStorage } from '../core/reference';
 import { needsMath } from '../core/needsMath';
 import { parseScene, serializeScene } from '../core/serialize';
 import { createEditorStore, type EditorStore } from '../core/store';
@@ -11,6 +13,12 @@ import { measureText } from '../render/text';
 import { Canvas } from './Canvas';
 import { FormulaDialog } from './FormulaDialog';
 import { Icon } from './icons';
+import { ImportPanel } from './ImportPanel';
+import { ReferenceLayer, SuggestionGhosts } from './ImportOverlay';
+import { createImportFlow } from './importFlow';
+import { realImageTools, type ImageTools } from './imageTools';
+import { createIndexedDbStorage } from './referenceDb';
+import { useImportState } from './useImport';
 import { LinksPage } from './LinksPage';
 import { PropertiesPanel } from './PropertiesPanel';
 import { handleShortcut } from './shortcuts';
@@ -27,11 +35,17 @@ export function createAppStore(): EditorStore {
   return createEditorStore({ measureText, measureFormula }, saved && open ? { elements: open.elements, theme: saved.theme } : undefined);
 }
 
-export function App({ store: given }: { store?: EditorStore }) {
+export function App({ store: given, imageTools }: { store?: EditorStore; /** Replaces the browser's image decoding and text reading (tests). */ imageTools?: ImageTools }) {
   const store = useMemo(() => given ?? createAppStore(), [given]);
   const gestures = useMemo(() => new Gestures(store), [store]);
   // A store handed in (tests) starts from scratch; the real app restores what was saved.
   const ws = useMemo(() => new WorkspaceStore(store, given ? undefined : (loadWorkspaceData() ?? undefined)), [store, given]);
+  const reference = useMemo(() => new ReferenceStore(given ? createMemoryStorage() : createIndexedDbStorage()), [given]);
+  const importSession = useMemo(() => new ImportSession(store), [store]);
+  const tools = useMemo(() => imageTools ?? realImageTools(), [imageTools]);
+  const importFlow = useMemo(() => createImportFlow(store, reference, importSession, tools), [store, reference, importSession, tools]);
+  const importState = useImportState(importSession);
+  const imageInput = useRef<HTMLInputElement>(null);
   const state = useEditorState(store);
   const { tab } = useWorkspaceState(ws);
   const wsState = ws.getState();
@@ -111,12 +125,32 @@ export function App({ store: given }: { store?: EditorStore }) {
     }
   };
 
+  // Each workspace has its own reference picture; leaving one ends its review.
+  const activeId = wsState.activeId;
+  useEffect(() => {
+    importSession.close();
+    void reference.switchTo(activeId);
+  }, [activeId, importSession, reference]);
+  const workspaceIds = wsState.workspaces.map((w) => w.id).join('|');
+  useEffect(() => {
+    void reference.prune(workspaceIds.split('|'));
+  }, [workspaceIds, reference]);
+  // The text reader is heavy: let it go once there is nothing to analyse.
+  useEffect(() => {
+    if (importState.phase === 'idle' || importState.phase === 'error') void tools.dispose?.();
+  }, [importState.phase, tools]);
+  useEffect(() => () => void reference.flush(), [reference]);
+
   const zoomPercent = Math.round(state.camera.zoom * 100);
   const center: [number, number] = [window.innerWidth / 2, window.innerHeight / 2];
 
   return (
-    <div className="app" data-theme={state.theme}>
-      {tab === 'board' ? <Canvas store={store} gestures={gestures} /> : <LinksPage ws={ws} />}
+    <div className={importState.phase === 'review' ? 'app importing' : 'app'} data-theme={state.theme}>
+      {tab === 'board' ? (
+        <Canvas store={store} gestures={gestures} underlay={<ReferenceLayer reference={reference} />} overlay={(zoom) => <SuggestionGhosts session={importSession} zoom={zoom} />} />
+      ) : (
+        <LinksPage ws={ws} />
+      )}
       <WorkspaceBar ws={ws} />
 
       <div className="menu-wrap">
@@ -127,6 +161,7 @@ export function App({ store: given }: { store?: EditorStore }) {
           <div className="menu" role="menu" {...menuKeys}>
             <button type="button" role="menuitem" onClick={() => { setMenu(false); actions.open(); }}>Abrir… <kbd>Ctrl+O</kbd></button>
             <button type="button" role="menuitem" onClick={() => { setMenu(false); actions.save(); }}>Salvar em arquivo <kbd>Ctrl+S</kbd></button>
+            <button type="button" role="menuitem" onClick={() => { setMenu(false); ws.setTab('board'); imageInput.current?.click(); }}>Importar imagem…</button>
             <button type="button" role="menuitem" onClick={() => exportAs('png')}>Exportar PNG</button>
             <button type="button" role="menuitem" onClick={() => exportAs('svg')}>Exportar SVG</button>
             <hr />
@@ -143,6 +178,7 @@ export function App({ store: given }: { store?: EditorStore }) {
 
       {tab === 'board' && <Toolbar store={store} />}
       {tab === 'board' && <PropertiesPanel store={store} />}
+      {tab === 'board' && <ImportPanel session={importSession} reference={reference} flow={importFlow} />}
 
       {tab === 'board' && <div className="bottom-left">
         <button type="button" className="icon-btn" aria-label="Diminuir zoom" onClick={() => store.zoom(1 / 1.2, center)}><Icon name="minus" /></button>
@@ -172,6 +208,7 @@ export function App({ store: given }: { store?: EditorStore }) {
         </div>
       )}
       {message && !message.error && <div className="toast" role="status">{message.text}</div>}
+      <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden aria-label="Importar imagem" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void importFlow.importFile(file); }} />
       <input ref={fileInput} type="file" accept=".json,application/json" hidden aria-label="Abrir arquivo" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
     </div>
   );
@@ -190,6 +227,7 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
           <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Shift</kbd>+<kbd>Z</kbd> Desfazer / refazer</li>
           <li><kbd>Ctrl</kbd>+<kbd>C</kbd> <kbd>V</kbd> <kbd>D</kbd> Copiar, colar, duplicar</li>
           <li><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> No quadro: percorrer os elementos · <kbd>Enter</kbd> editar texto ou fórmula · <kbd>Esc</kbd> sair</li>
+          <li>Menu › <strong>Importar imagem…</strong>: transforma um diagrama em imagem (PNG, JPG…) em formas, setas e textos para revisar</li>
           <li><kbd>Q</kbd> Manter a ferramenta ativa (cadeado)</li>
           <li><kbd>Delete</kbd> Apagar · <kbd>Setas</kbd> Mover</li>
           <li><kbd>Shift</kbd> Proporção fixa / ângulos de 15°</li>

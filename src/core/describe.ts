@@ -17,7 +17,7 @@ function quoted(text: string): string {
 }
 
 /** What an element is, in a few words, without its place in the order. */
-function kind(el: SceneElement): string {
+export function describeKind(el: SceneElement): string {
   switch (el.type) {
     case 'text':
       return `Texto ${quoted(el.text)}`;
@@ -36,11 +36,11 @@ export function describeElement(el: SceneElement, elements: readonly SceneElemen
   if (el.type === 'arrow') {
     const end = (b: Binding | null | undefined): string | null => {
       const target = b ? elements.find((x) => x.id === b.elementId) : undefined;
-      return target ? kind(target) : null;
+      return target ? describeKind(target) : null;
     };
     const from = end(el.startBinding);
     const to = end(el.endBinding);
     if (from || to) return `${NAMES.arrow} de ${from ?? 'ponta solta'} para ${to ?? 'ponta solta'}, ${position}`;
   }
-  return `${kind(el)}, ${position}`;
+  return `${describeKind(el)}, ${position}`;
 }

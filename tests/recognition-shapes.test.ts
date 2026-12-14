@@ -77,6 +77,17 @@ describe('detectShapes', () => {
     expect(clean!.alternatives ?? []).toEqual([]);
   });
 
+  it('does not take the counters of a line of big letters for shapes', () => {
+    const s = new Synth(900, 140);
+    [20, 100, 180, 260, 340].forEach((x) => s.ellipse(x, 40, 44, 52, { thick: 8 })); // the "o"s of a bold title
+    expect(shapesOf(s)).toEqual([]);
+  });
+
+  it('keeps a row of real boxes, which are bigger and have room between them', () => {
+    const s = new Synth(520, 140).rect(10, 30, 120, 80).rect(190, 30, 120, 80).rect(370, 30, 120, 80);
+    expect(shapesOf(s)).toHaveLength(3);
+  });
+
   it('finds nothing in an empty page or in open strokes', () => {
     expect(shapesOf(new Synth(200, 120))).toEqual([]);
     expect(shapesOf(new Synth(200, 120).line(10, 10, 190, 100))).toEqual([]);

@@ -209,3 +209,34 @@ kbd { font: 11px ui-monospace, monospace; background: var(--accent-soft); border
 .toast-error { display: flex; align-items: center; gap: 12px; }
 .toast-error button { border: 0; background: transparent; color: inherit; font-size: 20px; line-height: 1; min-width: 32px; min-height: 32px; border-radius: 6px; }
 @media (pointer: coarse) { .toast-error button { min-width: 44px; min-height: 44px; } }
+
+/* Importing a picture */
+.import-panel { z-index: 3; }
+.import-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.import-head h2 { font-size: 15px; margin: 0; }
+.import-head .icon-btn { width: 32px; height: 32px; font-size: 20px; line-height: 1; box-shadow: none; }
+.import-progress { display: grid; gap: 8px; }
+.import-progress progress { width: 100%; }
+.import-warning { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--muted-on-soft); font-size: 12px; }
+.suggestion-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 38vh; overflow: auto; }
+.suggestion { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
+.suggestion:hover, .suggestion:focus-within { border-color: var(--accent); }
+.suggestion-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.suggestion-why { margin: 0; font-size: 12px; color: var(--muted); }
+.suggestion-actions { display: flex; gap: 6px; }
+.suggestion-actions button { flex: 1; }
+.reference-controls { display: grid; gap: 8px; border-top: 1px solid var(--border); padding-top: 10px; }
+.check { display: flex; gap: 8px; align-items: center; }
+.ghosts { opacity: 0.5; }
+.import-highlight { fill: none; stroke: var(--accent); stroke-dasharray: 6 4; }
+@media (min-width: 761px) {
+  .import-panel { left: auto; right: 12px; top: 12px; width: 300px; max-height: calc(100vh - 80px); }
+}
+@media (max-width: 760px) {
+  .app.importing .panel:not(.import-panel) { display: none; }
+  .import-panel { max-height: 55vh; }
+}
+@media (pointer: coarse) {
+  .import-head .icon-btn { width: 44px; height: 44px; }
+  .suggestion-actions button { min-height: 44px; }
+}

@@ -98,6 +98,30 @@ function outlineThickness(ink: Ink, labels: Int32Array, hole: Hole): number {
   return found.length ? Math.min(...found) : 1;
 }
 
+/**
+ * Three or more small shapes side by side with hardly any gap are the counters of letters in a line of
+ * text ("o", "d", "e"...), not boxes of a diagram, which are bigger and leave room for arrows.
+ */
+function dropLetterRuns(shapes: ShapeDetection[], longestSide: number): ShapeDetection[] {
+  const small = shapes.filter((s) => Math.min(s.width, s.height) <= 0.07 * longestSide).sort((a, b) => a.x - b.x);
+  const drop = new Set<ShapeDetection>();
+  let run: ShapeDetection[] = [];
+  const flush = () => {
+    if (run.length >= 3) run.forEach((s) => drop.add(s));
+    run = [];
+  };
+  for (const s of small) {
+    const last = run[run.length - 1];
+    const tall = last ? Math.max(last.height, s.height) : 0;
+    const sameLine = last && Math.abs(s.y + s.height / 2 - (last.y + last.height / 2)) <= 0.6 * tall;
+    const close = last && s.x - (last.x + last.width) <= 1.0 * tall;
+    if (!(sameLine && close)) flush();
+    run.push(s);
+  }
+  flush();
+  return shapes.filter((s) => !drop.has(s));
+}
+
 export function detectShapes(ink: Ink): ShapeDetection[] {
   const { width, height } = ink;
   const { labels, holes } = labelBackground(ink.mask, width, height);
@@ -150,5 +174,5 @@ export function detectShapes(ink: Ink): ShapeDetection[] {
       inside: { x: hole.x0, y: hole.y0, width: iw, height: ih },
     });
   }
-  return found;
+  return dropLetterRuns(found, Math.max(width, height));
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { screenToScene } from '../core/camera';
 import { HANDLES, bendHandlePosition, getBounds, handlePosition } from '../core/geometry';
 import { isLinear } from '../core/elements';
@@ -19,7 +19,7 @@ const CURSORS: Record<string, string> = {
   eraser: 'cell',
 };
 
-export function Canvas({ store, gestures }: { store: EditorStore; gestures: Gestures }) {
+export function Canvas({ store, gestures, underlay, overlay }: { store: EditorStore; gestures: Gestures; /** Drawn beneath the elements (a reference picture). */ underlay?: ReactNode; /** Drawn over them, below the selection (suggestions to review). */ overlay?: (zoom: number) => ReactNode }) {
   const state = useEditorState(store);
   useMathReady();
   const ref = useRef<SVGSVGElement>(null);
@@ -115,9 +115,11 @@ export function Canvas({ store, gestures }: { store: EditorStore; gestures: Gest
           </>
         )}
         <g transform={`scale(${camera.zoom}) translate(${-camera.x} ${-camera.y})`}>
+          {underlay}
           {elements.map((el) => (
             <ElementView key={el.id} el={el} />
           ))}
+          {overlay?.(camera.zoom)}
           {state.bindHover && (() => {
             const target = elements.find((x) => x.id === state.bindHover);
             if (!target) return null;
