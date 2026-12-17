@@ -168,7 +168,7 @@ describe('arrows follow rotated shapes', () => {
     drag([80, 60], [300, 60]); // near the right edge of the rotated shape
     const arrow = els().find((e) => e.type === 'arrow') as LinearElement;
     expect(arrow.startBinding).toBeTruthy();
-    near([arrow.x, arrow.y], [75, 25]);
+    near([arrow.x, arrow.y], [75, 60]); // on that side, where the pointer was (no longer pulled to the middle)
   });
 });
 

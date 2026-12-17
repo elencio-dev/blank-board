@@ -1,5 +1,5 @@
 import { normalizeAngle, rotatePoint } from './angle';
-import { BIND_MARGIN_PX, canBind, detachMoved, findBinding, routeArrow, sideFor, sidePoint } from './binding';
+import { BIND_MARGIN_PX, bindingPoint, canBind, detachMoved, findBinding, routeArrow, sideFor } from './binding';
 import { scaleElements } from './arrange';
 import { frameContents } from './arrange';
 import { createElement, isLinear, isShape } from './elements';
@@ -188,7 +188,7 @@ export class Gestures {
     const arrowTool = tool === 'arrow' || tool === 'elbow' || tool === 'curve';
     // An arrow that starts on a shape sticks to it, from the middle of the nearest side.
     const startBinding = forced ? forced.binding : arrowTool ? findBinding(elements, e.scene, BIND_MARGIN_PX / this.zoom) : null;
-    const start: Point = startBinding ? sidePoint(elements.find((x) => x.id === startBinding.elementId)!, startBinding.side) : e.scene;
+    const start: Point = startBinding ? bindingPoint(elements.find((x) => x.id === startBinding.elementId)!, startBinding) : e.scene;
     const made = createElement(tool === 'elbow' || tool === 'curve' ? 'arrow' : (tool as SceneElement['type']), start[0], start[1], style);
     let el: SceneElement = tool === 'elbow' && isLinear(made) ? { ...made, elbow: true } : tool === 'curve' && isLinear(made) ? { ...made, curve: DEFAULT_CURVE } : made;
     if (el.type === 'arrow') el = { ...el, startBinding };
@@ -302,7 +302,7 @@ export class Gestures {
       const endBinding = findBinding(state.elements, p, BIND_MARGIN_PX / this.zoom, g.startBinding?.elementId);
       const target = endBinding ? state.elements.find((x) => x.id === endBinding.elementId) : undefined;
       if (e.shift && !endBinding && !current.elbow) p = snapAngle(g.start, p);
-      const end: Point = endBinding && target ? sidePoint(target, endBinding.side) : p;
+      const end: Point = endBinding && target ? bindingPoint(target, endBinding) : p;
       this.store.setBindHover(endBinding?.elementId ?? null);
       next = { ...routeArrow(current, g.start, end, { startSide: sideFor(state.elements, g.startBinding), endSide: sideFor(state.elements, endBinding) }), startBinding: g.startBinding, endBinding };
     } else if (isLinear(current)) {
@@ -362,7 +362,7 @@ export class Gestures {
     const fixed: Point = g.which === 'end' ? [el.x + first[0], el.y + first[1]] : [el.x + last[0], el.y + last[1]];
     const binding = canBind(el) ? findBinding(list, p, BIND_MARGIN_PX / this.zoom, g.id) : null;
     const target = binding ? list.find((x) => x.id === binding.elementId) : undefined;
-    const moving: Point = binding && target ? sidePoint(target, binding.side) : p;
+    const moving: Point = binding && target ? bindingPoint(target, binding) : p;
     this.store.setBindHover(binding?.elementId ?? null);
     const fixedBinding = g.which === 'end' ? el.startBinding : el.endBinding;
     const fixedSide = sideFor(list, fixedBinding);

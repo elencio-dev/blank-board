@@ -7,6 +7,9 @@ import type { Binding, Bounds, LinearElement, Point, SceneElement, Side } from '
 type Axis = 'h' | 'v';
 
 export const BIND_MARGIN_PX = 10;
+const MIN_RATIO = 0.08;
+const MAX_RATIO = 0.92;
+const MIDDLE_PULL = 0.12;
 
 /** Shapes, text and formulas can hold arrows; lines and free drawings cannot. */
 function isBindable(el: SceneElement): boolean {
@@ -22,22 +25,27 @@ function axisOf(side: Side): Axis {
   return side === 'left' || side === 'right' ? 'h' : 'v';
 }
 
+/** Where a binding really is on the board. */
+export function bindingPoint(el: SceneElement, binding: Binding): Point {
+  return sidePoint(el, binding.side, binding.ratio);
+}
+
 /** The middle of one side of the element's box, where that side really is on the board. */
-export function sidePoint(el: SceneElement, side: Side): Point {
+export function sidePoint(el: SceneElement, side: Side, ratio = 0.5): Point {
   const b = getBounds(el);
   let p: Point;
   switch (side) {
     case 'top':
-      p = [b.x + b.width / 2, b.y];
+      p = [b.x + b.width * ratio, b.y];
       break;
     case 'bottom':
-      p = [b.x + b.width / 2, b.y + b.height];
+      p = [b.x + b.width * ratio, b.y + b.height];
       break;
     case 'left':
-      p = [b.x, b.y + b.height / 2];
+      p = [b.x, b.y + b.height * ratio];
       break;
     case 'right':
-      p = [b.x + b.width, b.y + b.height / 2];
+      p = [b.x + b.width, b.y + b.height * ratio];
       break;
   }
   return rotatePoint(p, boundsCenter(b), angleOf(el));
@@ -77,7 +85,11 @@ export function findBinding(elements: readonly SceneElement[], p: Point, margin:
     // Look in the shape's own frame, so a turned shape attaches to the side you can see.
     const q = rotatePoint(p, boundsCenter(b), -angleOf(el));
     if (q[0] >= b.x - margin && q[0] <= b.x + b.width + margin && q[1] >= b.y - margin && q[1] <= b.y + b.height + margin) {
-      return { elementId: el.id, side: nearestSide(b, q) };
+      const side = nearestSide(b, q);
+      const along = side === 'top' || side === 'bottom' ? (q[0] - b.x) / (b.width || 1) : (q[1] - b.y) / (b.height || 1);
+      const ratio = Math.round(Math.min(MAX_RATIO, Math.max(MIN_RATIO, along)) * 100) / 100;
+      // Near the middle it sticks there, so a casual drop still lands where it always did.
+      return Math.abs(ratio - 0.5) <= MIDDLE_PULL ? { elementId: el.id, side } : { elementId: el.id, side, ratio };
     }
   }
   return null;
@@ -118,7 +130,7 @@ function samePoints(a: readonly Point[], b: readonly Point[]): boolean {
 }
 
 function sameBinding(a: Binding | null | undefined, b: Binding | null | undefined): boolean {
-  return (a ?? null) === (b ?? null) || (!!a && !!b && a.elementId === b.elementId && a.side === b.side);
+  return (a ?? null) === (b ?? null) || (!!a && !!b && a.elementId === b.elementId && a.side === b.side && (a.ratio ?? 0.5) === (b.ratio ?? 0.5));
 }
 
 /**
@@ -135,8 +147,8 @@ export function reconcileBindings(elements: readonly SceneElement[]): readonly S
     const endBinding = el.endBinding && byId.has(el.endBinding.elementId) ? el.endBinding : null;
     const first = el.points[0]!;
     const last = el.points[el.points.length - 1]!;
-    const start: Point = startBinding ? sidePoint(byId.get(startBinding.elementId)!, startBinding.side) : [el.x + first[0], el.y + first[1]];
-    const end: Point = endBinding ? sidePoint(byId.get(endBinding.elementId)!, endBinding.side) : [el.x + last[0], el.y + last[1]];
+    const start: Point = startBinding ? bindingPoint(byId.get(startBinding.elementId)!, startBinding) : [el.x + first[0], el.y + first[1]];
+    const end: Point = endBinding ? bindingPoint(byId.get(endBinding.elementId)!, endBinding) : [el.x + last[0], el.y + last[1]];
     const routed = routeArrow(el, start, end, { startSide: sideFor(elements, startBinding), endSide: sideFor(elements, endBinding) });
     const same =
       routed.x === el.x && routed.y === el.y && samePoints(routed.points, el.points) && sameBinding(startBinding, el.startBinding) && sameBinding(endBinding, el.endBinding);

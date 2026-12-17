@@ -21,10 +21,11 @@ export type Tool =
 
 export type Side = 'top' | 'right' | 'bottom' | 'left';
 
-/** An arrow end stuck to the middle of one side of another element. */
+/** An arrow end stuck to one side of another element, at `ratio` along it (0 to 1; absent: the middle). */
 export interface Binding {
   elementId: string;
   side: Side;
+  ratio?: number;
 }
 
 export type Roughness = 0 | 1 | 2;

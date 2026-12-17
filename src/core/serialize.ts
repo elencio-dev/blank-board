@@ -33,7 +33,10 @@ function safeColor(value: unknown, fallback: string): string {
 function safeBinding(value: unknown): Binding | null {
   if (typeof value !== 'object' || value === null) return null;
   const b = value as Record<string, unknown>;
-  return typeof b.elementId === 'string' && typeof b.side === 'string' && SIDES.has(b.side) ? { elementId: b.elementId, side: b.side as Side } : null;
+  if (typeof b.elementId !== 'string' || typeof b.side !== 'string' || !SIDES.has(b.side)) return null;
+  const out: Binding = { elementId: b.elementId, side: b.side as Side };
+  if (isNumber(b.ratio) && b.ratio !== 0.5) out.ratio = Math.min(1, Math.max(0, b.ratio));
+  return out;
 }
 
 const TYPES = new Set(['rectangle', 'diamond', 'ellipse', 'cylinder', 'frame', 'line', 'arrow', 'freedraw', 'text', 'formula', 'image', 'icon']);
