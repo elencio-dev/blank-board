@@ -200,13 +200,17 @@ export class EditorStore {
     const style = { ...this.state.style, ...patch };
     const selected = this.getSelected();
     if (selected.length === 0) return this.set({ style });
-    const { fontSize, font, ...visual } = patch;
+    const { fontSize, font, labelColor, ...visual } = patch;
     const set = new Set(selected.map((e) => e.id));
     const next = this.state.elements.map((e) => {
       if (!set.has(e.id)) return e;
       const updated = { ...e, ...visual } as SceneElement & { strokeStyle?: string };
       if (patch.strokeStyle === 'solid') delete updated.strokeStyle;
       let out: SceneElement = updated;
+      if (labelColor !== undefined && 'label' in e && !!e.label) {
+        const { labelColor: _old, ...bare } = out as SceneElement & { labelColor?: string };
+        out = (labelColor === null ? bare : { ...bare, labelColor }) as SceneElement;
+      }
       const labelled = 'label' in e && !!e.label;
       if (font !== undefined && (hasFont(e) || labelled)) {
         const { font: _gone, ...bare } = out as SceneElement & { font?: string };

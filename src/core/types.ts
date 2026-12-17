@@ -46,6 +46,8 @@ interface Common {
   opacity: number;
   /** Keeps the hand-drawn wobble stable between renders. */
   seed: number;
+  /** Shapes and arrows with a label: the colour of the text (absent: the stroke colour). */
+  labelColor?: string;
   /** Text, labels: the plain sans-serif font. Absent means the hand-written one. */
   font?: 'sans';
   /** Shapes and arrows with a label: its font size. Absent means the default. */
@@ -130,6 +132,8 @@ export interface Style {
   strokeWidth: number;
   roughness: Roughness;
   strokeStyle: StrokeStyle;
+  /** Not kept as a default for new shapes: only applied to what is selected. */
+  labelColor?: string | null;
   font: 'hand' | 'sans';
   opacity: number;
   fontSize: number;

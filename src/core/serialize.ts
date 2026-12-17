@@ -108,6 +108,7 @@ function clean(el: SceneElement): SceneElement {
   const labelled = isShape(el) || el.type === 'arrow' || el.type === 'line';
   if (!labelled || typeof raw.label !== 'string' || raw.label.trim() === '') delete base.label;
   else base.label = raw.label.slice(0, MAX_LABEL);
+  if (!labelled || typeof raw.labelColor !== 'string' || !SAFE_COLOR.test(raw.labelColor)) delete base.labelColor;
   if (raw.font !== 'sans') delete base.font;
   if ((el.type !== 'arrow' && el.type !== 'line') || !isNumber(raw.labelAt)) delete base.labelAt;
   else base.labelAt = Math.min(0.9, Math.max(0.1, raw.labelAt));

@@ -12,7 +12,7 @@ export function TextEditor({ store }: { store: EditorStore }) {
     const [lx, ly] = sceneToScreen(camera, [editing.x, editing.y]);
     const size = (el && 'labelSize' in el && typeof el.labelSize === 'number' ? el.labelSize : DEFAULT_LABEL_SIZE) * camera.zoom;
     const name = el?.type === 'arrow' || el?.type === 'line' ? 'Texto da seta' : 'Texto da forma';
-    return <Box key={editing.id} store={store} initial={editing.text} left={lx} top={ly} fontSize={size} color={el?.strokeColor ?? style.strokeColor} label={name} centered family={el ? fontFamilyOf(el) : undefined} />;
+    return <Box key={editing.id} store={store} initial={editing.text} left={lx} top={ly} fontSize={size} color={(el as { labelColor?: string } | undefined)?.labelColor ?? el?.strokeColor ?? style.strokeColor} label={name} centered family={el ? fontFamilyOf(el) : undefined} />;
   }
   if (!editing || editing.kind !== 'text') return null;
   const target = editing.id ? elements.find((e) => e.id === editing.id) : null;

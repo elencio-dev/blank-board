@@ -7,6 +7,7 @@ import { Icon } from './icons';
 import { useEditorState } from './useEditor';
 
 const STROKES = ['#1e1e1e', '#e03131', '#2f9e44', '#1971c2', '#f08c00'];
+const TEXT_COLORS = ['#1e1e1e', '#ffffff', '#e03131', '#1971c2', '#2f9e44'];
 const FILLS = ['transparent', '#ffc9c9', '#b2f2bb', '#a5d8ff', '#ffec99'];
 const WIDTHS = [
   { value: 1, label: 'Fino' },
@@ -62,6 +63,7 @@ function Swatches({ label, colors, value, onPick }: { label: string; colors: str
             onClick={() => onPick(c)}
           />
         ))}
+        <input type="color" className="swatch-picker" aria-label={`Outra cor de ${label}`} value={/^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff'} onChange={(e) => onPick(e.target.value)} />
       </div>
     </fieldset>
   );
@@ -121,6 +123,7 @@ export function PropertiesPanel({ store }: { store: EditorStore }) {
         <span aria-hidden="true">{open ? '▾' : '▴'}</span>
       </button>
       <Swatches label="Traço" colors={STROKES} value={shown.strokeColor} onPick={(c) => store.setStyle({ strokeColor: c })} />
+      {labelled && <Swatches label="Cor do texto" colors={TEXT_COLORS} value={(selected.find((e) => 'label' in e && !!e.label) as { labelColor?: string; strokeColor: string }).labelColor ?? (selected.find((e) => 'label' in e && !!e.label) as { strokeColor: string }).strokeColor} onPick={(c) => store.setStyle({ labelColor: c })} />}
       {!noFill && !noFillTool && <Swatches label="Fundo" colors={FILLS} value={shown.backgroundColor} onPick={(c) => store.setStyle({ backgroundColor: c })} />}
       {selected.some((e) => e.type === 'arrow') && (
         <Choice

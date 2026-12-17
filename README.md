@@ -38,7 +38,8 @@ Tudo isto está no painel **Propriedades** (aparece ao selecionar algo ou escolh
 - **Moldura** (menu ⋮, tecla `M`): contêiner tracejado e arredondado com título (duplo clique na borda, ou `Enter`), sempre atrás do resto; ao arrastar a moldura pela borda, o que está inteiro dentro dela vai junto. **Cilindro** (tecla `B`): banco de dados, com texto e setas que grudam. **Numeração** (menu ⋮): bolinha numerada 1, 2, 3… para marcar passos.
 - **Setas grudam em qualquer ponto do lado** da forma, não só no meio: solte a ponta onde quiser (perto do meio ela encaixa no centro) e arraste a ponta de uma seta já ligada para deslizá-la ao longo do lado.
 - **Seta a partir da forma**: com uma forma selecionada aparecem quatro bolinhas fora dos lados; arrastar de uma delas desenha uma seta presa àquele lado.
-- **Ícones**: botão **Ícones** da barra (banco de dados, nuvem, pessoa, servidor, computador, celular, engrenagem, cadeado, documento, chip, globo, e-mail); seguem a cor do traço e mudam de tamanho mantendo a proporção.
+- **Ícones**: botão **Ícones** da barra: 12 desenhos em contorno (banco de dados, nuvem, pessoa, servidor, computador, celular, engrenagem, cadeado, documento, chip, globo, e-mail) e logotipos de ferramentas (Docker, Jira, GitHub, Git, Redis, MongoDB, Nginx, InfluxDB, Node.js, Python, Google Cloud; caminhos do projeto Simple Icons, domínio público, e as marcas pertencem aos seus donos). Seguem a cor do traço e mudam de tamanho mantendo a proporção.
+- **Cores**: além das cinco de cada linha, uma caixa seletora (“Outra cor”) para qualquer cor de traço e fundo, e **Cor do texto** separada para o texto de formas e setas (por exemplo, texto escuro numa forma de mesma cor do contorno). **Posição do texto** da seta: deslizador de 10% a 90% do comprimento.
 
 Imagens grandes ocupam o armazenamento do navegador; se não couberem, o app avisa e o quadro deve ser guardado com **Salvar em arquivo**.
 

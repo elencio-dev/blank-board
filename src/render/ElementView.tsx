@@ -132,7 +132,7 @@ function Label({ el, text }: { el: SceneElement; text: string }) {
       y={top}
       fontSize={size}
       fontFamily={fontFamilyOf(el)}
-      fill={el.strokeColor}
+      fill={(el as { labelColor?: string }).labelColor ?? el.strokeColor}
       textAnchor="middle"
       dominantBaseline="central"
       style={onStroke ? { paintOrder: 'stroke', stroke: 'var(--bg, #ffffff)', strokeWidth: 6, strokeLinejoin: 'round' } : undefined}
