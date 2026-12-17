@@ -430,6 +430,17 @@ export class EditorStore {
     this.change([...this.state.elements, el], [el.id]);
   }
 
+  /** Puts text copied from elsewhere on the board as a text element, centred at `at`, and selects it. */
+  insertText(raw: string, at: Point): void {
+    const text = raw.trim().slice(0, 5000);
+    if (text === '') return;
+    const el = createElement('text', at[0], at[1], this.state.style);
+    if (el.type !== 'text') return;
+    const size = this.deps.measureText(text, el.fontSize, el.font);
+    const made = { ...el, text, ...size, x: at[0] - size.width / 2, y: at[1] - size.height / 2 };
+    this.change([...this.state.elements, made], [made.id]);
+  }
+
   /** Puts a numbered circle (1, 2, 3…) on the board, centred at `at`, and selects it. */
   insertBadge(at: Point): void {
     const used = this.state.elements.flatMap((e) => (e.type === 'ellipse' && e.width === BADGE_SIZE && e.height === BADGE_SIZE && /^\d+$/.test(e.label ?? '') ? [Number(e.label)] : []));

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { sceneToScreen } from '../core/camera';
 import type { EditorStore } from '../core/store';
-import { DEFAULT_LABEL_SIZE, fontFamilyOf } from '../render/text';
+import { DEFAULT_LABEL_SIZE, SANS_FAMILY, fontFamilyOf, measureText } from '../render/text';
 import { useEditorState } from './useEditor';
 
 /** A textarea placed exactly where the text will be. */
@@ -26,6 +26,8 @@ function Box({ store, initial, left, top, fontSize, color, label, centered, fami
   const [value, setValue] = useState(initial);
   const ref = useRef<HTMLTextAreaElement>(null);
   const done = useRef(false);
+  // Wide enough for the longest line (plus room for the next letter), so selecting all shows all of it.
+  const width = Math.max(40, measureText(value, fontSize, family === SANS_FAMILY ? 'sans' : undefined).width + fontSize);
   useEffect(() => {
     ref.current?.focus();
     ref.current?.select();
@@ -43,7 +45,7 @@ function Box({ store, initial, left, top, fontSize, color, label, centered, fami
       aria-label={label ?? 'Texto do quadro'}
       value={value}
       rows={Math.max(1, value.split('\n').length)}
-      style={{ left, top, fontSize, color, fontFamily: family, ...(centered ? { transform: 'translate(-50%, -50%)', textAlign: 'center', minWidth: 80 } : {}) }}
+      style={{ left, top, fontSize, color, fontFamily: family, width, ...(centered ? { transform: 'translate(-50%, -50%)', textAlign: 'center', minWidth: 80 } : {}) }}
       onChange={(e) => setValue(e.target.value)}
       onBlur={finish}
       onKeyDown={(e) => {

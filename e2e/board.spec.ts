@@ -84,3 +84,18 @@ test('moving a frame takes what is inside it along', async ({ page }) => {
   expect(before.map((e) => e.type)).toEqual(['frame', 'rectangle']);
   expect(after.map((e) => [Math.round(e.x - before[after.indexOf(e)]!.x), Math.round(e.y - before[after.indexOf(e)]!.y)])).toEqual([[100, 60], [100, 60]]);
 });
+
+test('the text box fits its text, and text copied elsewhere pastes straight onto the board', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.keyboard.press('t');
+  await page.mouse.click(500, 300);
+  const box = page.getByLabel('Texto do quadro');
+  await box.fill('Uma frase razoavelmente comprida para editar');
+  const fits = await box.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+  expect(fits).toBe(true);
+  await page.keyboard.press('Control+Enter');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => navigator.clipboard.writeText('colado de fora'));
+  await page.keyboard.press('Control+v');
+  await expect(board(page).locator('text', { hasText: 'colado de fora' })).toBeVisible();
+});

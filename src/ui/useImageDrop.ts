@@ -8,7 +8,7 @@ const inField = (target: EventTarget | null) => target instanceof HTMLInputEleme
  * Lets a picture be dropped anywhere on the app, or pasted from the clipboard. `onPlainPaste` runs for a
  * paste with no image in it (so Ctrl+V still pastes copied elements). Returns whether a file is being dragged over.
  */
-export function useImageDrop({ enabled, images = true, onImage, onNotImage, onPlainPaste }: { enabled: boolean; /** False: pictures are ignored (dropping is left to the browser) and a paste is always a plain one. */ images?: boolean; onImage: (file: File) => void; onNotImage: () => void; onPlainPaste: () => void }): boolean {
+export function useImageDrop({ enabled, images = true, onImage, onNotImage, onPlainPaste }: { enabled: boolean; /** False: pictures are ignored (dropping is left to the browser) and a paste is always a plain one. */ images?: boolean; onImage: (file: File) => void; onNotImage: () => void; onPlainPaste: (text: string) => void }): boolean {
   const [dragging, setDragging] = useState(false);
   // The handlers read the latest callbacks without re-subscribing on every render.
   const latest = useRef({ onImage, onNotImage, onPlainPaste });
@@ -47,7 +47,7 @@ export function useImageDrop({ enabled, images = true, onImage, onNotImage, onPl
       const image = images ? Array.from(e.clipboardData?.files ?? []).find(isImage) : undefined;
       e.preventDefault();
       if (image) latest.current.onImage(image);
-      else latest.current.onPlainPaste();
+      else latest.current.onPlainPaste(e.clipboardData?.getData?.('text/plain') ?? '');
     };
     if (images) {
       window.addEventListener('dragenter', enter);

@@ -34,6 +34,8 @@ export function handleShortcut(e: KeyboardEvent, store: EditorStore, actions: Sh
         return true;
       case 'c':
         store.copy();
+        // Leave an invisible mark on the system clipboard, so a later Ctrl+V knows the copied elements are the newest thing copied.
+        if (store.getSelected().length > 0) void navigator.clipboard?.writeText('\u200b').catch(() => {});
         return true;
       // Ctrl+V is handled by the paste event (see useImageDrop): the clipboard may hold a picture.
       case 'd':

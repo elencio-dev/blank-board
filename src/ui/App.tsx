@@ -166,7 +166,12 @@ export function App({ store: given, imageTools, pictureTools = realPictureTools,
     images: true,
     onImage: (file) => void (imageImport ? importFlow.importFile(file) : insertPicture(file)),
     onNotImage: () => notify('Só dá para soltar uma imagem (PNG, JPG, WebP, GIF ou BMP). Para abrir um quadro salvo, use Menu › Abrir.', true),
-    onPlainPaste: () => !store.getState().editing && store.paste(),
+    onPlainPaste: (text) => {
+      if (store.getState().editing) return;
+      // Our own copy leaves an invisible marker on the clipboard, so any other text there came from elsewhere.
+      if (text.replace(/[\u200b\s]/g, '') !== '') store.insertText(text, screenToScene(store.getState().camera, [window.innerWidth / 2, window.innerHeight / 2]));
+      else store.paste();
+    },
   });
 
   const zoomPercent = Math.round(state.camera.zoom * 100);
