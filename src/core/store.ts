@@ -33,6 +33,8 @@ export interface EditorState {
   marquee: Bounds | null;
   /** The shape an arrow end would attach to right now (highlighted while drawing). */
   bindHover: string | null;
+  /** The shape under the pointer (or near it) with the Selecionar tool: it shows its arrow dots. */
+  hoverId: string | null;
   /** Keep the drawing tool after each shape instead of going back to Selecionar. */
   toolLock: boolean;
   theme: 'light' | 'dark';
@@ -66,6 +68,7 @@ export class EditorStore {
       editing: null,
       marquee: null,
       bindHover: null,
+      hoverId: null,
       toolLock: false,
       theme: 'light',
       grid: false,
@@ -123,6 +126,10 @@ export class EditorStore {
 
   toggleToolLock(): void {
     this.set({ toolLock: !this.state.toolLock });
+  }
+
+  setHover(id: string | null): void {
+    if (this.state.hoverId !== id) this.set({ hoverId: id });
   }
 
   setBindHover(id: string | null): void {

@@ -56,6 +56,8 @@ const HANDLE_PX = 9;
 const TOUCH_HIT_PX = 14;
 const TOUCH_HANDLE_PX = 22;
 const MIN_DRAG = 3;
+const HOVER_REACH_PX = 22;
+const ROTATE_REACH_PX = 24;
 const SNAP = Math.PI / 12;
 
 const DRAWING = new Set(['rectangle', 'diamond', 'ellipse', 'cylinder', 'frame', 'arrow', 'line', 'elbow', 'curve', 'freedraw']);
@@ -139,11 +141,40 @@ export class Gestures {
     return handle ? { box, handle } : null;
   }
 
-  /** The connection dot of the single selected shape under the pointer, as the binding an arrow from it would have. */
-  private connectDotHit(p: Point): Binding | null {
+  /** Anything but a line or a frame can start an arrow: the single selected element, or else the one being hovered. */
+  private connectTarget(): SceneElement | null {
+    const state = this.store.getState();
     const selected = this.store.getSelected();
-    const el = selected.length === 1 ? selected[0]! : null;
-    if (!el || isLinear(el) || el.type === 'text' || el.type === 'formula' || el.type === 'frame') return null;
+    const el = selected.length === 1 ? selected[0]! : selected.length === 0 ? (state.elements.find((x) => x.id === state.hoverId) ?? null) : null;
+    return el && !isLinear(el) && el.type !== 'frame' ? el : null;
+  }
+
+  /** Remembers which element the pointer is on, or close enough to reach its arrow dots. */
+  private updateHover(p: Point): void {
+    const state = this.store.getState();
+    const lookable = state.tool === 'select' && state.selectedIds.length === 0 && !this.coarse;
+    if (!lookable) return this.store.setHover(null);
+    const ok = (el: SceneElement) => !isLinear(el) && el.type !== 'frame';
+    const list = state.elements;
+    let found: SceneElement | undefined;
+    for (let i = list.length - 1; i >= 0 && !found; i--) {
+      const el = list[i]!;
+      if (ok(el) && (hitTest(el, p, HIT_PX / this.zoom) || (isShape(el) && hitTest({ ...el, backgroundColor: '#000' }, p, 0)))) found = el;
+    }
+    // The dots sit outside the shape: keep it while the pointer is on the way to them.
+    const reach = (HOVER_REACH_PX + ROTATE_REACH_PX) / this.zoom;
+    const current = list.find((x) => x.id === state.hoverId);
+    if (!found && current && ok(current)) {
+      const b = getBounds(current);
+      if (p[0] >= b.x - reach && p[0] <= b.x + b.width + reach && p[1] >= b.y - reach && p[1] <= b.y + b.height + reach) found = current;
+    }
+    this.store.setHover(found?.id ?? null);
+  }
+
+  /** The connection dot of the element under the pointer, as the binding an arrow from it would have. */
+  private connectDotHit(p: Point): Binding | null {
+    const el = this.connectTarget();
+    if (!el) return null;
     const b = getBounds(el);
     const q = rotatePoint(p, boundsCenter(b), -angleOf(el));
     const hit = connectDots(el, this.zoom).find((d) => Math.hypot(q[0] - d.at[0], q[1] - d.at[1]) <= this.handleRadius);
@@ -256,7 +287,7 @@ export class Gestures {
 
   move(e: PointerInfo): void {
     const g = this.gesture;
-    if (!g) return;
+    if (!g) return this.updateHover(e.scene);
     switch (g.kind) {
       case 'pan':
         this.store.panBy([e.screen[0] - g.last[0], e.screen[1] - g.last[1]]);

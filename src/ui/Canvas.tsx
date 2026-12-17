@@ -126,6 +126,17 @@ export function Canvas({ store, gestures, underlay, overlay }: { store: EditorSt
             const b = getBounds(target);
             return <rect x={b.x - 6} y={b.y - 6} width={b.width + 12} height={b.height + 12} className="bind-hover" strokeWidth={2 / camera.zoom} rx={6} pointerEvents="none" />;
           })()}
+          {!editing && state.tool === 'select' && selected.length === 0 && (() => {
+            const el = state.elements.find((x) => x.id === state.hoverId);
+            if (!el || isLinear(el) || el.type === 'frame') return null;
+            return (
+              <g transform={rotateTransform(el)} className="hover-dots">
+                {connectDots(el, camera.zoom).map((d) => (
+                  <circle key={d.side} cx={d.at[0]} cy={d.at[1]} r={handleSize / 1.8} className="handle connect" strokeWidth={1 / camera.zoom} pointerEvents="none" />
+                ))}
+              </g>
+            );
+          })()}
           {box && !editing && (
             <g className="selection" pointerEvents="none">
               {selected.map((el) => {
@@ -154,7 +165,7 @@ export function Canvas({ store, gestures, underlay, overlay }: { store: EditorSt
                       const [hx, hy] = handlePosition(b, h);
                       return <rect key={h} x={hx - handleSize / 2} y={hy - handleSize / 2} width={handleSize} height={handleSize} className="handle" strokeWidth={1 / camera.zoom} />;
                     })}
-                    {el.type !== 'text' && el.type !== 'formula' && el.type !== 'frame' &&
+                    {el.type !== 'frame' &&
                       connectDots(el, camera.zoom).map((d) => (
                         <circle key={d.side} cx={d.at[0]} cy={d.at[1]} r={handleSize / 1.8} className="handle connect" strokeWidth={1 / camera.zoom} data-connect={d.side} />
                       ))}

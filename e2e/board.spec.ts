@@ -117,3 +117,22 @@ test('the Ícones and ⋮ menus never show together', async ({ page }) => {
   await page.mouse.click(600, 500);
   await expect(page.getByRole('menu')).toHaveCount(0);
 });
+
+test('hovering a shape shows its dots, and dragging from one draws an arrow to another shape', async ({ page }) => {
+  await page.keyboard.press('r');
+  await drag(page, [450, 250], [550, 310]);
+  await page.keyboard.press('r');
+  await drag(page, [800, 250], [900, 310]);
+  await page.keyboard.press('Escape');
+  await page.mouse.move(500, 280, { steps: 3 });
+  await expect(board(page).locator('circle.connect')).toHaveCount(4);
+  await page.mouse.move(573, 280, { steps: 6 }); // the right-hand dot, outside the shape
+  await expect(board(page).locator('circle.connect')).toHaveCount(4);
+  await drag(page, [573, 280], [850, 280]);
+  await page.waitForTimeout(500);
+  const kinds = await page.evaluate(() => {
+    const raw = JSON.parse(localStorage.getItem('quadro-com-formulas:v2')!);
+    return (JSON.parse(raw.workspaces[0].scene).elements as Array<{ type: string; startBinding?: unknown; endBinding?: unknown }>).map((e) => `${e.type}${e.startBinding && e.endBinding ? ':bound' : ''}`);
+  });
+  expect(kinds).toEqual(['rectangle', 'rectangle', 'arrow:bound']);
+});
