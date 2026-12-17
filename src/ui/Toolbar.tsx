@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import type { EditorStore } from '../core/store';
 import type { Tool } from '../core/types';
 import { screenToScene } from '../core/camera';
+import { BRAND_NAMES } from '../core/brandIcons';
 import { ICONS, ICON_NAMES } from '../core/iconLibrary';
 import { Icon } from './icons';
 import { useEditorState } from './useEditor';
@@ -81,6 +82,8 @@ export function Toolbar({ store }: { store: EditorStore }) {
         {icons && (
           <div className="menu more-menu icon-menu" role="menu" aria-label="Ícones" {...iconKeys}>
             {ICON_NAMES.map((name) => (
+              <Fragment key={name}>
+                {name === BRAND_NAMES[0] && <hr />}
               <button
                 key={name}
                 type="button"
@@ -92,11 +95,12 @@ export function Toolbar({ store }: { store: EditorStore }) {
               >
                 <span className="more-item">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    {ICONS[name].paths.map((d, i) => <path key={i} d={d} />)}
+                    {ICONS[name].paths.map((d, i) => <path key={i} d={d} fill={ICONS[name].filled ? 'currentColor' : 'none'} stroke={ICONS[name].filled ? 'none' : 'currentColor'} />)}
                   </svg>
                   {ICONS[name].label}
                 </span>
               </button>
+              </Fragment>
             ))}
           </div>
         )}

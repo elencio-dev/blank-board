@@ -62,7 +62,7 @@ function Plain({ el }: { el: SceneElement }) {
     case 'icon': {
       const scale = el.width / 24;
       return (
-        <g transform={`translate(${el.x} ${el.y}) scale(${scale})`} fill="none" stroke={el.strokeColor} strokeWidth={el.strokeWidth / scale} strokeLinecap="round" strokeLinejoin="round" opacity={opacity}>
+        <g transform={`translate(${el.x} ${el.y}) scale(${scale})`} fill={ICONS[el.name].filled ? el.strokeColor : 'none'} stroke={ICONS[el.name].filled ? 'none' : el.strokeColor} strokeWidth={el.strokeWidth / scale} strokeLinecap="round" strokeLinejoin="round" opacity={opacity}>
           {ICONS[el.name].paths.map((d, i) => (
             <path key={i} d={d} />
           ))}
