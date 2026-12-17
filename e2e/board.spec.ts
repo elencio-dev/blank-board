@@ -109,3 +109,11 @@ test('the links panel opens beside the board and a link is added with one field'
   await expect(panel.getByRole('link', { name: 'nist.gov' })).toBeVisible();
   await expect(board(page)).toBeVisible();
 });
+
+test('the Ícones and ⋮ menus never show together', async ({ page }) => {
+  await page.getByRole('button', { name: 'Mais ferramentas' }).click();
+  await page.getByRole('button', { name: 'Ícones' }).click();
+  await expect(page.getByRole('menu')).toHaveCount(1);
+  await page.mouse.click(600, 500);
+  await expect(page.getByRole('menu')).toHaveCount(0);
+});

@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import type { EditorStore } from '../core/store';
 import type { Tool } from '../core/types';
 import { screenToScene } from '../core/camera';
@@ -36,14 +36,27 @@ export const ALL_TOOLS = [...TOOLS, ...MORE_TOOLS];
 
 export function Toolbar({ store }: { store: EditorStore }) {
   const { tool, toolLock } = useEditorState(store);
-  const [more, setMore] = useState(false);
+  // One menu at a time: opening one closes the other.
+  const [openMenu, setOpenMenu] = useState<'more' | 'icons' | null>(null);
+  const more = openMenu === 'more';
+  const icons = openMenu === 'icons';
+  const setMore = (value: boolean | ((o: boolean) => boolean)) => setOpenMenu((cur) => ((typeof value === 'function' ? value(cur === 'more') : value) ? 'more' : cur === 'more' ? null : cur));
+  const setIcons = (value: boolean | ((o: boolean) => boolean)) => setOpenMenu((cur) => ((typeof value === 'function' ? value(cur === 'icons') : value) ? 'icons' : cur === 'icons' ? null : cur));
   const moreActive = MORE_TOOLS.some((t) => t.tool === tool);
 
-  const closeMore = useCallback(() => setMore(false), []);
+  const closeMore = useCallback(() => setOpenMenu((cur) => (cur === 'more' ? null : cur)), []);
   useEscape(more, closeMore);
+  // A click anywhere outside the open menu closes it.
+  useEffect(() => {
+    if (!openMenu) return;
+    const away = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.('.more-wrap')) setOpenMenu(null);
+    };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [openMenu]);
   const menuKeys = useMenu<HTMLDivElement>(more, closeMore);
-  const [icons, setIcons] = useState(false);
-  const closeIcons = useCallback(() => setIcons(false), []);
+  const closeIcons = useCallback(() => setOpenMenu((cur) => (cur === 'icons' ? null : cur)), []);
   useEscape(icons, closeIcons);
   const iconKeys = useMenu<HTMLDivElement>(icons, closeIcons);
 
