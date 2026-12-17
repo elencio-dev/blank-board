@@ -17,6 +17,7 @@ import { ImportPanel } from './ImportPanel';
 import { ReferenceLayer, SuggestionGhosts } from './ImportOverlay';
 import { createImportFlow } from './importFlow';
 import { realImageTools, type ImageTools } from './imageTools';
+import { LinksDrawer } from './LinksDrawer';
 import { realPictureTools, type PictureTools } from './picture';
 import { screenToScene } from '../core/camera';
 import { createIndexedDbStorage } from './referenceDb';
@@ -60,6 +61,7 @@ export function App({ store: given, imageTools, pictureTools = realPictureTools,
   const closeMenu = useCallback(() => setMenu(false), []);
   const menuKeys = useMenu<HTMLDivElement>(menu, closeMenu);
   const [help, setHelp] = useState(false);
+  const [linksOpen, setLinksOpen] = useState(false);
   // Errors stay until closed; information goes away by itself.
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const notify = (text: string, error = false) => setMessage({ text, error });
@@ -223,6 +225,12 @@ export function App({ store: given, imageTools, pictureTools = realPictureTools,
         <button type="button" className="icon-btn" aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)" disabled={state.history.future.length === 0} onClick={() => store.redo()}><Icon name="redo" /></button>
       </div>}
 
+      {tab === 'board' && (
+        <button type="button" className="links-btn" aria-label={`Links ao lado do quadro (${ws.active().links.length})`} aria-pressed={linksOpen} title="Mostrar os links de estudo ao lado do quadro" onClick={() => setLinksOpen((o) => !o)}>
+          Links ({ws.active().links.length})
+        </button>
+      )}
+      {tab === 'board' && linksOpen && <LinksDrawer ws={ws} onClose={() => setLinksOpen(false)} />}
       <button type="button" className="icon-btn help-btn" aria-label="Ajuda e atalhos" onClick={() => setHelp(true)}><Icon name="help" /></button>
 
       {tab === 'board' && state.elements.length === 0 && !state.editing && (

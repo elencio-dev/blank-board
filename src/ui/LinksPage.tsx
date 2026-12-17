@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { hostOf, type Link } from '../core/links';
+import { hostOf, matchesLink, type Link } from '../core/links';
 import type { WorkspaceStore } from '../core/workspaces';
 import { useWorkspaceState } from './useWorkspaces';
 
@@ -12,6 +12,7 @@ export function LinksPage({ ws }: { ws: WorkspaceStore }) {
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
   const urlField = useRef<HTMLInputElement>(null);
 
   const add = (e: React.FormEvent) => {
@@ -65,11 +66,16 @@ export function LinksPage({ ws }: { ws: WorkspaceStore }) {
           <button type="submit" className="primary">Adicionar link</button>
         </form>
 
+        {workspace.links.length > 1 && (
+          <input type="search" className="links-search" placeholder="Buscar por título, site ou anotação" aria-label="Buscar nos links" value={query} onChange={(e) => setQuery(e.target.value)} />
+        )}
         {workspace.links.length === 0 ? (
           <p className="empty">Nenhum link ainda.</p>
+        ) : workspace.links.every((l) => !matchesLink(l, query)) ? (
+          <p className="empty">Nenhum link encontrado.</p>
         ) : (
           <ul className="link-list">
-            {workspace.links.map((link) => (
+            {workspace.links.filter((l) => matchesLink(l, query)).map((link) => (
               <li key={link.id}>
                 {editing === link.id ? (
                   <EditRow ws={ws} link={link} onDone={() => setEditing(null)} />

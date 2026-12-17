@@ -38,3 +38,11 @@ export function hostOf(url: string): string {
     return url;
   }
 }
+
+/** Does the link match what was typed in the search box? Title, site, address and note, ignoring case and accents. */
+export function matchesLink(link: Link, query: string): boolean {
+  const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const q = fold(query.trim());
+  if (q === '') return true;
+  return fold(`${link.title} ${hostOf(link.url)} ${link.url} ${link.note}`).includes(q);
+}

@@ -36,6 +36,7 @@ Tudo isto está no painel **Propriedades** (aparece ao selecionar algo ou escolh
 - **Fonte**: manuscrita ou normal (sem serifa), e **Tamanho**, para textos e para o texto das formas.
 - **Imagem**: Menu › **Inserir imagem…**, ou arraste/cole uma imagem (PNG, JPG, WebP ou GIF; redimensionada para no máximo 1600 px e guardada dentro do quadro). SVG não é aceito, porque pode carregar scripts.
 - **Moldura** (menu ⋮, tecla `M`): contêiner tracejado e arredondado com título (duplo clique na borda, ou `Enter`), sempre atrás do resto; ao arrastar a moldura pela borda, o que está inteiro dentro dela vai junto. **Cilindro** (tecla `B`): banco de dados, com texto e setas que grudam. **Numeração** (menu ⋮): bolinha numerada 1, 2, 3… para marcar passos.
+- **Setas grudam em qualquer ponto do lado** da forma, não só no meio: solte a ponta onde quiser (perto do meio ela encaixa no centro) e arraste a ponta de uma seta já ligada para deslizá-la ao longo do lado.
 - **Seta a partir da forma**: com uma forma selecionada aparecem quatro bolinhas fora dos lados; arrastar de uma delas desenha uma seta presa àquele lado.
 - **Ícones**: botão **Ícones** da barra (banco de dados, nuvem, pessoa, servidor, computador, celular, engrenagem, cadeado, documento, chip, globo, e-mail); seguem a cor do traço e mudam de tamanho mantendo a proporção.
 
@@ -75,6 +76,8 @@ Com dois dedos você faz zoom (pinça) e move o quadro; o segundo dedo cancela o
 No estilo do Excalidraw: cadeado (`Q`, mantém a ferramenta ativa depois de desenhar), mão, seleção, formas, seta, linha, lápis, texto, fórmula, borracha e o menu ⋮ com a seta em ângulo. A letra pequena em cada botão é o atalho.
 
 ## Workspaces e links de estudo
+
+O botão **Links (n)**, no canto inferior direito do quadro, abre um painel ao lado: cole um endereço e tecle `Enter` (o título é o nome do site), busque por título, site ou anotação, e remova sem sair do desenho. A aba **Links** continua para editar título e anotação, com a mesma busca.
 
 Cada **workspace** é um quadro separado com a sua própria lista de links (por exemplo, um para os modos de operação do AES: ECB, CBC, CTR, GCM). O botão no canto superior direito troca, cria, renomeia e apaga workspaces. Em cada um há duas abas: **Quadro** (o desenho) e **Links** (endereços de estudo complementar, com título e anotação opcionais; só aceita http e https). Tudo é salvo no navegador, e quem tinha um quadro salvo antes o encontra no workspace "Meu quadro". O arquivo de "Salvar em arquivo" guarda só o quadro aberto, sem os links.
 

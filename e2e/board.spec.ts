@@ -99,3 +99,13 @@ test('the text box fits its text, and text copied elsewhere pastes straight onto
   await page.keyboard.press('Control+v');
   await expect(board(page).locator('text', { hasText: 'colado de fora' })).toBeVisible();
 });
+
+test('the links panel opens beside the board and a link is added with one field', async ({ page }) => {
+  await page.getByRole('button', { name: /^Links ao lado do quadro/ }).click();
+  const panel = page.getByRole('complementary', { name: 'Links de estudo' });
+  await expect(panel).toBeVisible();
+  await panel.getByLabel('Novo link').fill('nist.gov/aes');
+  await page.keyboard.press('Enter');
+  await expect(panel.getByRole('link', { name: 'nist.gov' })).toBeVisible();
+  await expect(board(page)).toBeVisible();
+});
