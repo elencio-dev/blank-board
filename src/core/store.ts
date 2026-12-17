@@ -486,6 +486,21 @@ export class EditorStore {
     return wanted > el.height ? { ...el, y: el.y - (wanted - el.height) / 2, height: wanted } : el;
   }
 
+  /** Moves the text of the selected arrows along them: a share of the length, between 10% and 90%. */
+  setLabelAt(share: number): void {
+    const at = Math.round(Math.min(0.9, Math.max(0.1, share)) * 100) / 100;
+    const ids = new Set(this.state.selectedIds);
+    const before = this.state.elements;
+    const next = before.map((el) => {
+      if (!ids.has(el.id) || (el.type !== 'arrow' && el.type !== 'line') || !el.label) return el;
+      const { labelAt: current, ...rest } = el;
+      if ((current ?? 0.5) === at) return el;
+      return at === 0.5 ? rest : { ...rest, labelAt: at };
+    });
+    if (next.every((e, i) => e === before[i])) return;
+    this.change(next);
+  }
+
   /** Opens the label editor for a shape or an arrow. */
   editLabel(id: string): void {
     const el = this.state.elements.find((e) => e.id === id);

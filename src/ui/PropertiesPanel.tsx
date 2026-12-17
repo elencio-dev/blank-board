@@ -144,6 +144,20 @@ export function PropertiesPanel({ store }: { store: EditorStore }) {
       {selected.some((e) => e.type === 'arrow') && (
         <Choice label="Pontas" options={ARROW_HEADS} value={(selected.find((e) => e.type === 'arrow') as { heads?: 'end' | 'start' | 'both' | 'none' }).heads ?? 'end'} onPick={(v) => store.setArrowHeads(v)} />
       )}
+      {selected.some((e) => (e.type === 'arrow' || e.type === 'line') && !!e.label) && (
+        <fieldset>
+          <legend>Posição do texto</legend>
+          <input
+            type="range"
+            min={10}
+            max={90}
+            step={5}
+            aria-label="Posição do texto"
+            value={Math.round(((selected.find((e) => (e.type === 'arrow' || e.type === 'line') && !!e.label) as { labelAt?: number }).labelAt ?? 0.5) * 100)}
+            onChange={(e) => store.setLabelAt(Number(e.target.value) / 100)}
+          />
+        </fieldset>
+      )}
       {selected.some((e) => e.type === 'rectangle') && (
         <Choice
           label="Cantos"

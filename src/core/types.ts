@@ -77,8 +77,10 @@ export interface LinearElement extends Common {
   curve?: number;
   /** Where the middle segment of an elbow arrow sits between start (0) and end (1). */
   bend?: number;
-  /** Arrows and lines: text shown on the middle of the stroke. */
+  /** Arrows and lines: text shown on the stroke. */
   label?: string;
+  /** Where along the stroke the text sits, as a share of its length (0.1–0.9). Absent: halfway. */
+  labelAt?: number;
   /** Arrows only: a solid triangle tip instead of the open one. Absent means open. */
   tip?: 'filled';
   /** Arrows only: where the arrowheads are. Absent means one at the end. */

@@ -126,14 +126,14 @@ export function labelWidth(el: SceneElement): number | null {
   }
 }
 
-/** Where an element's label sits: the middle of a shape, or halfway along an arrow's length. */
+/** Where an element's label sits: the middle of a shape, or along an arrow's length (halfway unless moved). */
 export function anchorOf(el: SceneElement): Point {
   if (el.type === 'frame') return [el.x + el.width / 2, el.y + 18];
   if (el.type !== 'arrow' && el.type !== 'line') return [el.x + el.width / 2, el.y + el.height / 2];
   const pts: readonly Point[] = isCurved(el) ? curvedPoints(el.points, el.curve) : el.points;
   let total = 0;
   for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
-  let left = total / 2;
+  let left = total * ((el as { labelAt?: number }).labelAt ?? 0.5);
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1]!;
     const b = pts[i]!;

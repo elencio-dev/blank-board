@@ -109,6 +109,8 @@ function clean(el: SceneElement): SceneElement {
   if (!labelled || typeof raw.label !== 'string' || raw.label.trim() === '') delete base.label;
   else base.label = raw.label.slice(0, MAX_LABEL);
   if (raw.font !== 'sans') delete base.font;
+  if ((el.type !== 'arrow' && el.type !== 'line') || !isNumber(raw.labelAt)) delete base.labelAt;
+  else base.labelAt = Math.min(0.9, Math.max(0.1, raw.labelAt));
   if (!labelled || !isNumber(raw.labelSize)) delete base.labelSize;
   else base.labelSize = Math.max(6, Math.min(200, raw.labelSize));
   if (raw.strokeStyle !== 'dashed' && raw.strokeStyle !== 'dotted') delete base.strokeStyle;
